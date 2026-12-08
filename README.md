@@ -10,6 +10,10 @@
 </p>
 
 <p align="center">
+  <a href="https://katana-series.katana-projects.org/series/markdown-linter/">Official Website</a>
+</p>
+
+<p align="center">
   <strong><a href="#installation">Installation</a></strong> |
   <strong><a href="#cli-usage">CLI Usage</a></strong> |
   <strong><a href="#library-api">Library API</a></strong> |
