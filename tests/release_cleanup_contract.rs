@@ -100,7 +100,7 @@ impl CleanupFixture {
             &["update-ref", "--no-deref", "-d", "refs/remotes/origin/HEAD"],
         );
 
-        let origin_head = Command::new("git")
+        let origin_head = isolated_command("git")
             .current_dir(&checkout)
             .args(["symbolic-ref", "refs/remotes/origin/HEAD"])
             .output()
@@ -114,7 +114,7 @@ impl CleanupFixture {
     }
 
     fn run_cleanup(&self) -> Output {
-        let mut command = Command::new(bash_executable());
+        let mut command = isolated_command(bash_executable());
         command
             .current_dir(env!("CARGO_MANIFEST_DIR"))
             .arg("scripts/release/release-cleanup.sh")
@@ -156,8 +156,26 @@ impl Drop for CleanupFixture {
     }
 }
 
+// Git hooks export repository-local variables that override current_dir.
+// Fixture processes must always target their own repository, never the caller.
+fn isolated_command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    let variables = Command::new("git")
+        .args(["rev-parse", "--local-env-vars"])
+        .output()
+        .expect("Git should enumerate its repository-local environment");
+    assert!(variables.status.success());
+    let mut command = Command::new(program);
+    for variable in String::from_utf8(variables.stdout)
+        .expect("Git variable names should be UTF-8")
+        .lines()
+    {
+        command.env_remove(variable);
+    }
+    command
+}
+
 fn run_git(directory: &Path, args: &[&str]) {
-    let output = Command::new("git")
+    let output = isolated_command("git")
         .current_dir(directory)
         .args(args)
         .output()
@@ -207,7 +225,7 @@ fn cleanup_uses_remote_default_when_local_origin_head_is_missing() {
             "cleanup should report selected branch {default_branch}, stdout: {stdout}"
         );
 
-        let remote_branch = Command::new("git")
+        let remote_branch = isolated_command("git")
             .current_dir(&fixture.checkout)
             .args([
                 "ls-remote",
