@@ -13,7 +13,7 @@ pre-push:
   files: git diff --name-only HEAD master
   parallel: false
   commands:
-    pushed-scope:
+    check-strict:
       use_stdin: true
       run: bash scripts/hooks/docs-gate-hook.sh pushed
     issue-driven:
