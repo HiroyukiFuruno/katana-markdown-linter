@@ -27,7 +27,25 @@ def changed(diff_args):
         match = re.fullmatch(rb":100644 100644 [0-9a-f]+ [0-9a-f]+ M", meta)
         if not match or path != README:
             return False
-    return True
+    # The existing AST gate binds this generated table to the public rule
+    # catalog. A README fast path cannot change or remove that contract.
+    if diff_args == ["--cached", "HEAD"]:
+        return rule_map_unchanged("HEAD", "")
+    if len(diff_args) == 2:
+        return rule_map_unchanged(*diff_args)
+    return False
+
+
+def rule_map_unchanged(base, head):
+    def section(rev):
+        text = readme(rev)
+        matches = list(re.finditer(r"^## Rule Map[ \t]*\n.*?(?=^## |\Z)", text, re.M | re.S))
+        if len(matches) != 1:
+            return None
+        return matches[0].group(0)
+
+    old, new = section(base), section(head)
+    return old is not None and old == new
 
 
 def range_docs(base, head):

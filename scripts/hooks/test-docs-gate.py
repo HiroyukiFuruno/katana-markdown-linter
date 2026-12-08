@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 GATE = pathlib.Path(__file__).with_name("docs-gate.py").resolve()
+RULE_MAP = "\n## Rule Map\n\n| Rule | Check | Fix (safe) | Fix (unsafe) |\n| MD001 | Implemented | Diagnostic only | - |\n"
 
 
 class ScopeTest(unittest.TestCase):
@@ -21,7 +22,7 @@ class ScopeTest(unittest.TestCase):
         self.git("config", "user.email", "test@example.com")
         self.git("config", "commit.gpgsign", "false")
         self.git("config", "tag.gpgsign", "false")
-        (self.path/"README.md").write_text("# Test\n")
+        (self.path/"README.md").write_text("# Test\n" + RULE_MAP)
         (self.path/"LICENSE").write_text("MIT\n")
         (self.path/"code.rs").write_text("fn main() {}\n")
         self.git("add", ".")
@@ -38,7 +39,7 @@ class ScopeTest(unittest.TestCase):
         return proc.stdout.strip()
 
     def docs(self):
-        (self.path/"README.md").write_text("# Test\n[Link](LICENSE)\n")
+        (self.path/"README.md").write_text("# Test\n[Link](LICENSE)\n" + RULE_MAP)
         self.git("add", "README.md")
 
     def commit(self):
@@ -72,7 +73,7 @@ class ScopeTest(unittest.TestCase):
 
     def test_invalid_link_and_staged_content(self):
         self.docs()
-        (self.path/"README.md").write_text("# Test\n[Link](missing.md)\n")
+        (self.path/"README.md").write_text("# Test\n[Link](missing.md)\n" + RULE_MAP)
         self.assertEqual("docs", self.gate("staged"))
         self.git("add", "README.md")
         self.gate("staged", expected=1)
@@ -113,8 +114,20 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
         self.assertIn("isolated", proc.stdout)
 
+    def test_rule_map_requires_full_ast_gate(self):
+        for modified in ("", RULE_MAP.replace("Diagnostic only", "Implemented")):
+            (self.path/"README.md").write_text("# Test\n" + modified)
+            self.git("add", "README.md")
+            self.assertEqual("full", self.gate("staged"))
+            self.git("reset", "--hard", self.base)
+        (self.path/"README.md").write_text("# Test\n" + RULE_MAP.replace("Diagnostic only", "Implemented"))
+        self.git("add", "README.md")
+        head = self.commit()
+        self.assertEqual("full", self.gate("ci", self.base, head, "docs"))
+        self.assertEqual("full", self.gate("pushed", input=f"refs/heads/master {head} refs/heads/master {self.base}\n"))
+
     def test_english_guard(self):
-        (self.path/"README.md").write_text("# Test\n日本語の説明\n", encoding="utf-8")
+        (self.path/"README.md").write_text("# Test\n日本語の説明\n" + RULE_MAP, encoding="utf-8")
         self.git("add", "README.md")
         self.gate("staged", expected=1)
 
