@@ -129,13 +129,8 @@ fn in_link_or_definition(
     let lo = ctx
         .reference_definitions()
         .partition_point(|def| def.line < line_index);
-    if ctx.reference_definitions()[lo..]
+    ctx.reference_definitions()[lo..]
         .iter()
         .take_while(|def| def.line == line_index)
         .any(|def| def.full_range.start <= absolute_start && absolute_start < def.full_range.end)
-    {
-        return true;
-    }
-
-    false
 }
