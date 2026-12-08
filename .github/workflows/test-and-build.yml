@@ -3,37 +3,8 @@ name: CI
 on:
   push:
     branches: [master]
-    paths:
-      - '**.rs'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'Justfile'
-      - 'just/**'
-      - 'action.yml'
-      - '.markdownlint-dogfood.json'
-      - '.codex/**'
-      - '.github/workflows/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'wrappers/**'
   pull_request:
     branches: [master]
-    paths:
-      - '**.rs'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'Justfile'
-      - 'just/**'
-      - 'action.yml'
-      - '.markdownlint-dogfood.json'
-      - '.codex/**'
-      - '.github/workflows/**'
-      - 'README.md'
-      - 'docs/**'
-      - 'openspec/**'
-      - 'scripts/**'
-      - 'tests/**'
-      - 'wrappers/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -49,97 +20,116 @@ env:
 jobs:
   test:
     name: Test and Build
-    # WHY: Avoid redundant CI runs when a PR is merged — tests already passed on the PR branch.
-    # Direct pushes to master (admin) still trigger the full 3-platform matrix.
-    if: >-
-      github.event_name != 'push' || (
-        !startsWith(github.event.head_commit.message, 'Merge pull request ') &&
-        !contains(github.event.head_commit.message, '(#')
-      )
     strategy:
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify README scope contract
+        shell: bash
+        run: python3 scripts/hooks/test-docs-gate.py -q
+
+      - name: Classify and validate README scope
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CHANGE_REF: ${{ github.head_ref || github.ref }}
+        run: |
+          scope=full
+          trusted_script="$(mktemp)"
+          trap 'rm -f "$trusted_script"' EXIT
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40,64}$ ]] && git show "$BASE_SHA:scripts/hooks/docs-gate.py" > "$trusted_script" 2>/dev/null; then
+            scope="$(python3 "$trusted_script" ci "$BASE_SHA" "$HEAD_SHA" "$CHANGE_REF")"
+          fi
+          echo "kind=$scope" >> "$GITHUB_OUTPUT"
 
       - name: Install Rust toolchain
+        if: steps.scope.outputs.kind != 'docs'
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
           components: clippy, rustfmt, llvm-tools-preview
 
       - name: Cache Rust build outputs
+        if: steps.scope.outputs.kind != 'docs'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: ci-${{ matrix.os }}-stable-default
 
       - name: Install cargo-llvm-cov
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
         uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
           tool: cargo-llvm-cov
 
       - name: Install just
+        if: steps.scope.outputs.kind != 'docs'
         uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
           tool: just
 
       - name: Check types
+        if: steps.scope.outputs.kind != 'docs'
         run: cargo check --workspace --locked
 
       - name: Check formatting
-        if: matrix.os != 'windows-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')
         run: just fmt-check
 
       - name: Run Windows format check
-        if: matrix.os == 'windows-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'windows-latest')
         run: cargo fmt --all -- --check
 
       - name: Run linter
-        if: matrix.os != 'windows-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')
         run: just lint
 
       - name: Run AST linter
-        if: matrix.os != 'windows-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')
         run: just ast-lint
 
       - name: Run issue-driven hook contract checks
-        if: matrix.os != 'windows-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')
         env:
           KATANA_HOOK_BRANCH_OVERRIDE: ${{ github.head_ref || github.ref_name }}
           KATANA_HOOK_COMMIT_SUBJECT_OVERRIDE: ${{ github.event.head_commit.message || github.event.pull_request.title }}
         run: just issue-driven-hook-contract-check
 
       - name: Run tests
-        if: matrix.os != 'windows-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')
         run: cargo test --workspace --locked
 
       - name: Run Windows workspace test
-        if: matrix.os == 'windows-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'windows-latest')
         run: cargo test --workspace --locked
 
       - name: Run dogfood
-        if: matrix.os != 'windows-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')
         run: just dogfood
 
       - name: Run public confidence
-        if: matrix.os != 'windows-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')
         run: just public-confidence
 
       - name: Run action smoke
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
         run: just action-smoke
 
       - name: Run MCP stdio smoke
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
         run: just mcp-stdio-smoke
 
       - name: Run MCP remote smoke
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
         run: just mcp-remote-smoke
 
       - name: Run coverage
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
         continue-on-error: true
         run: just coverage

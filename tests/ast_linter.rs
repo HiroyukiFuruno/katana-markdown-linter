@@ -799,7 +799,7 @@ fn ast_linter_github_action_channel_is_wired() {
         (
             ".github/workflows/test-and-build.yml",
             &workflow,
-            "'action.yml'",
+            "branches: [master]",
         ),
         (
             ".github/workflows/release-preflight.yml",
@@ -808,11 +808,15 @@ fn ast_linter_github_action_channel_is_wired() {
         ),
         (".github/workflows/release.yml", &release, "Action smoke"),
     ];
-    let violations = required
+    let mut violations: Vec<String> = required
         .iter()
         .filter(|(_, content, required)| !content.contains(*required))
         .map(|(path, _, required)| format!("{path}: missing `{required}`"))
         .collect();
+
+    if workflow.contains("    paths:") || workflow.contains("    paths-ignore:") {
+        violations.push("CI must trigger for action.yml and all other changed paths".to_string());
+    }
 
     assert_no_violations("github-action-channel", violations);
 }
