@@ -6,18 +6,16 @@ output:
 pre-commit:
   parallel: false
   commands:
-    formatting:
-      glob: "*.rs"
-      run: just fmt
+    staged-scope:
+      run: bash scripts/hooks/docs-gate-hook.sh staged
 
 pre-push:
   files: git diff --name-only HEAD master
+  parallel: false
   commands:
     check-strict:
-      # {files} は lefthook の files/glob 判定を発火させるためにのみ参照する。
-      run: sh -c 'just JOBS=2 check' -- {files}
-      glob:
-        - "*.{rs,toml,lock}"
+      use_stdin: true
+      run: bash scripts/hooks/docs-gate-hook.sh pushed
     issue-driven:
       run: bash scripts/hooks/issue-driven-git-hook.sh -- {files}
       glob:

@@ -45,8 +45,7 @@ impl WorkflowPortabilityGuard {
     }
 
     fn require_ci_windows_matrix(&self, violations: &mut Vec<String>) {
-        // The matrix is now conditional: 3 platforms on PR, ubuntu-only on push-to-main.
-        // Both platforms must still be present in the expression.
+        // All three operating systems must retain their full matrix checks.
         for platform in ["macos-latest", "windows-latest", "ubuntu-latest"] {
             require_contains(
                 violations,
@@ -68,8 +67,8 @@ impl WorkflowPortabilityGuard {
             "cargo check --workspace --locked",
             "cargo test --workspace --locked",
             "cargo fmt --all -- --check",
-            "if: matrix.os == 'windows-latest'",
-            "if: matrix.os != 'windows-latest'",
+            "if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'windows-latest')",
+            "if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')",
         ] {
             require_contains(
                 violations,
