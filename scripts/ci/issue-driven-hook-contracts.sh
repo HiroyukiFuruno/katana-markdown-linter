@@ -13,21 +13,14 @@ if [[ ! -x "${HOOK_SCRIPT}" ]]; then
   exit 1
 fi
 
-WORK_ROOT="$(mktemp -d)"
-WORK_REPO="${WORK_ROOT}/repo"
-git -C "${REPO_ROOT}" worktree add --detach "${WORK_REPO}" HEAD
+# ブランチ・変更ファイル・コミットは各ケースで指定するため、証跡だけを一時領域に置く。
+WORK_REPO="$(mktemp -d)"
+trap 'rm -rf -- "${WORK_REPO:?}"' EXIT
 
-DEFAULT_BRANCH="$(git -C "${WORK_REPO}" symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's#refs/remotes/origin/##' || true)"
+DEFAULT_BRANCH="$(git -C "${REPO_ROOT}" symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's#refs/remotes/origin/##' || true)"
 if [[ -z "${DEFAULT_BRANCH}" ]]; then
   DEFAULT_BRANCH="master"
 fi
-
-cleanup() {
-  if [[ -d "${WORK_ROOT}" ]]; then
-    git -C "${REPO_ROOT}" worktree remove --force "${WORK_REPO}" >/dev/null 2>&1 || true
-  fi
-}
-trap cleanup EXIT
 
 run_case() {
   local name expected_status branch subject files evidence_file

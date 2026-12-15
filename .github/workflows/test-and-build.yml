@@ -70,7 +70,7 @@ jobs:
           tool: cargo-llvm-cov
 
       - name: Install just
-        if: steps.scope.outputs.kind != 'docs'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')
         uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
           tool: just
