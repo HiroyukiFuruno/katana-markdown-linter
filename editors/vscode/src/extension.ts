@@ -47,7 +47,8 @@ export function isCompatible(version: string, extensionVersion: string): boolean
 
 export async function activate(context: vscode.ExtensionContext) {
     const extensionVersion = String(context.extension.packageJSON.version);
-    const outputChannel = vscode.window.createOutputChannel('KatanA Markdown Linter');
+    const outputChannel = vscode.window.createOutputChannel('KatanA Markdown Linter', { log: true });
+    context.subscriptions.push(outputChannel);
     const config = vscode.workspace.getConfiguration('kml');
     let executablePath = config.get<string>('executablePath') || 'kml';
 

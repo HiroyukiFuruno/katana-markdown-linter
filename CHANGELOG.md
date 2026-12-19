@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.20.4
+
+- Use katana-ast-lint 0.6.0 and rmcp 3.16.0. Refresh CI actions and editor dependencies.
+- Keep verification reports separate from temporary Cargo output. Preserve diagnostics on failure or interruption and report cleanup failures.
+
 ## v0.20.3
 
 - Share closed ATX heading and emphasis-style rule logic, upstream rule document parsing, and fix candidate selection while preserving diagnostic and fix behavior.
