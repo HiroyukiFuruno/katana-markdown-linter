@@ -2,7 +2,7 @@
 set -euo pipefail
 case "$1" in
   staged)
-    python3 scripts/ci/file-length-gate.py
+    python3 scripts/ci/file-length-gate.py --staged
     scope="$(python3 scripts/hooks/docs-gate.py staged)"
     scope="${scope%$'\r'}"
     if [[ "$scope" == docs ]]; then exit 0; fi

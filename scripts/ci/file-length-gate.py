@@ -18,8 +18,10 @@ IMPLEMENTATION_SUFFIXES = {
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--paths", nargs="*", help="Explicit files to inspect")
-    parser.add_argument("--base-ref", help="Git ref used to find changed files")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--staged", action="store_true", help="Inspect changes in the Git index")
+    scope.add_argument("--paths", nargs="*", help="Explicit files to inspect")
+    scope.add_argument("--base-ref", help="Git ref used to find changed files")
     return parser.parse_args()
 
 
@@ -38,16 +40,30 @@ def git_paths(base_ref: str | None) -> list[Path]:
 
 def implementation_paths(args: argparse.Namespace) -> list[Path]:
     base_ref = args.base_ref or os.environ.get("BASE_SHA") or os.environ.get("GITHUB_BASE_REF")
+    if args.staged:
+        data = subprocess.check_output([
+            "git", "diff", "--cached", "--raw", "-z", "--no-renames", "--diff-filter=AMT", "--",
+        ])
+        fields = data.split(b"\0")[:-1]
+        paths = [Path(os.fsdecode(name)) for metadata, name in zip(fields[::2], fields[1::2])
+                 if metadata.split()[1].startswith(b"100")]
+        return [path for path in paths if implementation(path)]
     paths = [Path(path) for path in args.paths] if args.paths else git_paths(base_ref)
     return [path for path in paths if path.is_file() and not path.is_symlink()
-            and (path.suffix in IMPLEMENTATION_SUFFIXES or path.name in {"Justfile", "Makefile"}
-                 or ".githooks" in path.parts)]
+            and implementation(path)]
 
 
-def violations(paths: list[Path]) -> list[tuple[Path, int]]:
+def implementation(path: Path) -> bool:
+    return (path.suffix in IMPLEMENTATION_SUFFIXES or path.name in {"Justfile", "Makefile"}
+            or ".githooks" in path.parts)
+
+
+def violations(paths: list[Path], staged: bool = False) -> list[tuple[Path, int]]:
     result = []
     for path in paths:
-        line_count = len(path.read_text(encoding="utf-8").splitlines())
+        content = (subprocess.check_output(["git", "cat-file", "blob", ":" + path.as_posix()])
+                   if staged else path.read_bytes())
+        line_count = len(content.decode("utf-8").splitlines())
         if line_count > LIMIT:
             result.append((path, line_count))
     return result
@@ -56,7 +72,7 @@ def violations(paths: list[Path]) -> list[tuple[Path, int]]:
 def main() -> int:
     args = parse_args()
     paths = implementation_paths(args)
-    failures = violations(paths)
+    failures = violations(paths, args.staged)
     if failures:
         for path, count in failures:
             print(f"{path}: File exceeds {LIMIT}-line limit (current: {count})")
