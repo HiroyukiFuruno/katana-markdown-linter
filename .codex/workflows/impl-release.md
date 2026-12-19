@@ -105,7 +105,7 @@ rtk proxy just VERSION=vX.Y.Z release-check
 9. `master` へ merge し、PR が merge 済みであることを確認する。
 
    ```bash
-   rtk gh pr merge --merge --delete-branch <PR番号またはURL>
+   rtk gh pr merge --merge <PR番号またはURL>
    ```
 
 推奨 PR body:
