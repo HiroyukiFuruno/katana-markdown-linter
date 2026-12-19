@@ -26,6 +26,10 @@ lint-fix:
 ast-lint:
     cargo test -j {{JOBS}} --test ast_linter -- --nocapture
 
+file-length-gate:
+    {{RTK_CMD}}python3 -m unittest scripts/test_file_length_gate.py scripts/test_verification_cycle.py
+    {{RTK_CMD}}python3 scripts/ci/file-length-gate.py
+
 # Run upstream markdownlint default-branch drift gate (requires KML_UPSTREAM_MARKDOWNLINT_DOC_DIR)
 upstream-drift:
     cargo test upstream_default_branch_drift_has_no_unknown_items --all-features --locked -- --ignored
@@ -63,7 +67,7 @@ coverage-blocking:
     COVERAGE_MODE=blocking JOBS={{JOBS}} scripts/ci/coverage.sh
 
 # Fast impacted verification (local default)
-check: fmt-check lint ast-lint test dogfood issue-driven-hook-contract-check
+check: fmt-check lint ast-lint file-length-gate test dogfood issue-driven-hook-contract-check
     @echo "All checks passed"
 
 # Compile public Rust embedding examples
