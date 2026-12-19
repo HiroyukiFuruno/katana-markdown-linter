@@ -8,6 +8,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from smoke_process import stop_server
 
 
 class McpRemoteSmoke:
@@ -41,6 +42,7 @@ class McpRemoteSmoke:
         return subprocess.Popen(
             self.command,
             env=env,
+            start_new_session=os.name == "posix",
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -141,20 +143,15 @@ class McpRemoteSmoke:
             },
         }
 
-    def stop_server(self) -> None:
+    def stop_server(self) -> str:
         if self.process is None:
-            return
-        self.process.terminate()
-        try:
-            self.process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            self.process.wait()
+            return ""
+        stderr = stop_server(self.process)
+        self.process = None
+        return stderr
 
     def stderr_message(self, message: str) -> str:
-        if self.process is None or self.process.stderr is None:
-            return message
-        stderr = self.process.stderr.read()
+        stderr = self.stop_server()
         if not stderr:
             return message
         return f"{message}\n{stderr}"

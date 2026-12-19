@@ -2,7 +2,7 @@
 # Performance
 # ============================================================
 
-# Run repeatable performance benchmarks and write target/perf-report.json
+# Run repeatable performance benchmarks and write a report outside Cargo output
 bench:
     cargo run --release --example perf_benchmark --locked -- --output {{PERF_REPORT}} --iterations {{PERF_ITERATIONS}} --samples {{PERF_SAMPLES}} --warmup {{PERF_WARMUP}}
 

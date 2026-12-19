@@ -14,7 +14,7 @@ thresholds.
 
 - **WHEN** developer が `just bench` を実行する
 - **THEN** system は release profile で benchmark runner を実行する
-- **THEN** system は `target/perf-report.json` を生成する
+- **THEN** system は `tmp/reports/perf-report.json` を生成する
 - **THEN** report は case name、iterations、samples、total milliseconds、mean milliseconds、median milliseconds、min milliseconds、max milliseconds、standard deviation milliseconds を含む
 
 ### Requirement: system SHALL compare performance reports with a baseline
