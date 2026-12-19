@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change assess-editor-publication-readiness. Update Purpose after archive.
+Define how to assess editor distribution requirements and record separate implementation and publication tasks for future releases.
 
 ## Requirements
 
