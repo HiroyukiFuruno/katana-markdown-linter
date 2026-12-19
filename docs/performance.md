@@ -6,7 +6,7 @@ wall-clock gate.
 
 ## Commands
 
-Run the benchmark runner and write `target/perf-report.json`:
+Run the benchmark runner and write `tmp/reports/perf-report.json`:
 
 ~~~sh
 just bench
@@ -24,9 +24,21 @@ Refresh the baseline after an intentional optimization:
 just perf-refresh-baseline
 ~~~
 
+Run the Issue #156 verification cycle to execute dogfood, performance, and
+cross-tool comparisons twice with one disposable release binary:
+
+~~~sh
+just verification-cycle
+~~~
+
+The cycle keeps each round's JSON, Markdown summary, and command log under
+`tmp/verification/run-<timestamp>/`. The dedicated Cargo output is removed only
+after the final comparison and an open-file check; failures and interruptions
+retain it for diagnosis.
+
 ## Report Schema
 
-`target/perf-report.json` uses schema version `2`. Each case records repeated
+`tmp/reports/perf-report.json` uses schema version `2`. Each case records repeated
 samples and summary statistics:
 
 - `sample_ms`: per-sample milliseconds per measured operation
@@ -95,7 +107,8 @@ just bench-cross-tools-common
 just bench-cross-tools-fix
 ~~~
 
-The harness always builds `target/release/kml` first. `mado` and `rumdl` are
+The harness uses `tmp/reports/cross-tool-benchmark.json` and
+`tmp/reports/cross-tool-benchmark.md` by default. `mado` and `rumdl` are
 discovered from `PATH` unless explicit paths are supplied through
 `CROSS_TOOL_ARGS`. Missing optional tools are reported as skipped cases rather
 than failures:
@@ -106,8 +119,8 @@ just bench-cross-tools CROSS_TOOL_ARGS="--mado /path/to/mado --rumdl /path/to/ru
 
 Reports are written to:
 
-- `target/cross-tool-benchmark.json`
-- `target/cross-tool-benchmark.md`
+- `tmp/reports/cross-tool-benchmark.json`
+- `tmp/reports/cross-tool-benchmark.md`
 
 `hyperfine` is used when it is installed. Without it, the harness uses a
 small standard-library timer so the report is still available on a fresh

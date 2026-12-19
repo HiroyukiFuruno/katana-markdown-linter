@@ -4,7 +4,7 @@
 
 # Sweep old build artifacts locally (older than 7 days)
 sweep:
-    @{{RTK_CMD}}cargo sweep --time 7 || true
+    @{{RTK_CMD}}cargo sweep --time 7
 
 # Remove build artifacts
 clean: sweep

@@ -102,7 +102,7 @@ Current baseline:
 
 - diagnostics: 73
 - behavior: `just dogfood` exits successfully unless new diagnostics appear
-- raw report: `target/dogfood-report.json`
+- raw report: `tmp/reports/dogfood-report.json`
 
 The first run classified findings into:
 

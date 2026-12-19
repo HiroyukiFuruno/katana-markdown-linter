@@ -15,7 +15,7 @@ pub(super) struct Args {
 impl Args {
     pub(super) fn parse(args: impl Iterator<Item = String>) -> Self {
         let mut parsed = Self {
-            output: PathBuf::from("target/perf-report.json"),
+            output: PathBuf::from("tmp/reports/perf-report.json"),
             iterations: DEFAULT_ITERATIONS,
             samples: DEFAULT_SAMPLES,
             warmup: DEFAULT_WARMUP,

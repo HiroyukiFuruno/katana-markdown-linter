@@ -29,7 +29,7 @@ DOGFOOD_CONFIG := env_var_or_default("DOGFOOD_CONFIG", ".markdownlint-dogfood.js
 DOGFOOD_LOCALE := env_var_or_default("DOGFOOD_LOCALE", "--locale en")
 DOGFOOD_EXCLUDES := env_var_or_default("DOGFOOD_EXCLUDES", "--exclude 'openspec/changes/archive/**' --exclude 'target/**'")
 DOGFOOD_BASELINE := env_var_or_default("DOGFOOD_BASELINE", "tests/fixtures/dogfood-baseline.json")
-DOGFOOD_REPORT := env_var_or_default("DOGFOOD_REPORT", "target/dogfood-report.json")
+DOGFOOD_REPORT := env_var_or_default("DOGFOOD_REPORT", "tmp/reports/dogfood-report.json")
 PUBLIC_CONFIDENCE_CONFIG := env_var_or_default("PUBLIC_CONFIDENCE_CONFIG", "tests/fixtures/public-confidence/.markdownlint.json")
 PUBLIC_CONFIDENCE_CORPUS := env_var_or_default("PUBLIC_CONFIDENCE_CORPUS", "tests/fixtures/public-confidence/corpus")
 PUBLIC_CONFIDENCE_REPORT := env_var_or_default("PUBLIC_CONFIDENCE_REPORT", "target/public-confidence-report.json")
@@ -40,13 +40,13 @@ DOCUMENT_ANSWER_FIX_KML := env_var_or_default("DOCUMENT_ANSWER_FIX_KML", "target
 KATANA_CHECKOUT := env_var_or_default("KATANA_CHECKOUT", "")
 
 PERF_BASELINE := env_var_or_default("PERF_BASELINE", "tests/fixtures/perf-baseline.json")
-PERF_REPORT := env_var_or_default("PERF_REPORT", "target/perf-report.json")
+PERF_REPORT := env_var_or_default("PERF_REPORT", "tmp/reports/perf-report.json")
 PERF_ITERATIONS := env_var_or_default("PERF_ITERATIONS", "20")
 PERF_SAMPLES := env_var_or_default("PERF_SAMPLES", "5")
 PERF_WARMUP := env_var_or_default("PERF_WARMUP", "1")
 CROSS_TOOL_BIN := env_var_or_default("CROSS_TOOL_BIN", "target/release/kml")
-CROSS_TOOL_REPORT := env_var_or_default("CROSS_TOOL_REPORT", "target/cross-tool-benchmark.json")
-CROSS_TOOL_SUMMARY := env_var_or_default("CROSS_TOOL_SUMMARY", "target/cross-tool-benchmark.md")
+CROSS_TOOL_REPORT := env_var_or_default("CROSS_TOOL_REPORT", "tmp/reports/cross-tool-benchmark.json")
+CROSS_TOOL_SUMMARY := env_var_or_default("CROSS_TOOL_SUMMARY", "tmp/reports/cross-tool-benchmark.md")
 CROSS_TOOL_RUNS := env_var_or_default("CROSS_TOOL_RUNS", "5")
 CROSS_TOOL_WARMUP := env_var_or_default("CROSS_TOOL_WARMUP", "1")
 CROSS_TOOL_ARGS := env_var_or_default("CROSS_TOOL_ARGS", "")
@@ -84,6 +84,10 @@ import 'just/vscode.just'
 import 'just/zed.just'
 import 'just/release.just'
 import 'just/maintenance.just'
+
+# Run dogfood, performance, and cross-tool comparisons twice with retained evidence.
+verification-cycle:
+    python3 scripts/ci/verification-cycle.py
 
 # Consolidated editor extension quality check
 editor-extension-check: vscode-extension-check zed-extension-check
