@@ -1,0 +1,67 @@
+{
+  "version": "v0.20.4",
+  "tracking_issue": 156,
+  "release_pr": 166,
+  "release_head": "e7637adc077bcff967318e226616edca4884cb0d",
+  "signed_tag_target": "06673fd037ea2c889429139b95eafde3cc12f188",
+  "required_ci": {
+    "matrix_run": 50471987751,
+    "preflight_run": 50471987749,
+    "master_run": 50472494746
+  },
+  "release_workflow": {
+    "url": "https://github.com/HiroyukiFuruno/katana-markdown-linter/actions/runs/50472494851",
+    "jobs": {
+      "Binary artifact (aarch64-apple-darwin)": "success",
+      "Binary artifact (x86_64-apple-darwin)": "success",
+      "Binary artifact (x86_64-unknown-linux-gnu)": "success",
+      "Binary artifact (x86_64-pc-windows-msvc)": "success",
+      "Release": "success",
+      "Publish npm wrapper": "success",
+      "Publish PyPI wrapper": "success",
+      "Release branch cleanup": "success"
+    }
+  },
+  "github_release": {
+    "url": "https://github.com/HiroyukiFuruno/katana-markdown-linter/releases/tag/v0.20.4",
+    "assets": 30,
+    "checksum_pairs": 14,
+    "release_verify_exit": 0,
+    "sha256": {
+      "kml-mcp-v0.20.4-x86_64-pc-windows-msvc.zip": "9393ed56922a2420f3cdeac6fe692acff0006ab4ba35993b29f37566c8fe6774",
+      "kml-mcp-v0.20.4-aarch64-apple-darwin.tar.gz": "e7075f5710e3eaa491ec06d05942eab2513dd54d2ac9c2a43be0c69926308ae8",
+      "katana-markdown-linter-0.20.4.crate": "78241e3fe85256bd7c378ddb4a3d7ea29a501543856a36e18f00e1635812126c",
+      "kml-v0.20.4-x86_64-apple-darwin.tar.gz": "781afb287f2eca92ecd509ee6683c42ae1850a12c90dd7e784452a39d269a8ed",
+      "kml-mcp-remote-v0.20.4-aarch64-apple-darwin.tar.gz": "cb95d9c555a69109cbd481a9b8254fc9451f82b64845cebded89832b238a5705",
+      "kml-mcp-remote-v0.20.4-x86_64-apple-darwin.tar.gz": "66068d5701fa5e25569663e03731d4a56482178fda1244188838ed2f9e3acafa",
+      "kml-mcp-v0.20.4-x86_64-unknown-linux-gnu.tar.gz": "2a0a9db1cb41e436db1ca44f852b70bd3b4a86af4544a29f9c5bdff69e1cea6e",
+      "kml-mcp-remote-v0.20.4-x86_64-unknown-linux-gnu.tar.gz": "2df5890d370ccc9b142ff93be62c0ca7a665aa558d27ef7b3dcf07c243d0e0b5",
+      "kml-mcp-v0.20.4-x86_64-apple-darwin.tar.gz": "95f787ae7c4d2344c33bcc8b0cde0232219cbbdb0635ab7258e5bd3ff24817d9",
+      "katana-markdown-linter-0.20.4.mcpb": "f392acd6d5d7d827f313487aa7e16b8dc8f2b6109d9380462412a3c946a19d6f",
+      "kml-v0.20.4-aarch64-apple-darwin.tar.gz": "c6654f4c60b3c6c72ac5560a4c240aeeaabe42d37aaf69bbfea3dfd16a16f896",
+      "kml-mcp-remote-v0.20.4-x86_64-pc-windows-msvc.zip": "52323a91887024816b372230116997415f65f8ffe0b47d4deae539416c611434",
+      "kml-v0.20.4-x86_64-unknown-linux-gnu.tar.gz": "c504c51290a5ed21f8575379edd2e4401ac4db4c256ad52c6083101de3dae666",
+      "kml-v0.20.4-x86_64-pc-windows-msvc.zip": "6cfdeda27395a1c62727d97ae4c94d5d2105f0a4bc2b4bd90499d8f515366c64"
+    }
+  },
+  "distribution": {
+    "crates": "https://crates.io/crates/katana-markdown-linter/0.20.4",
+    "npm": "https://registry.npmjs.org/katana-markdown-linter/0.20.4",
+    "pypi": "https://pypi.org/pypi/katana-markdown-linter/0.20.4/json",
+    "mcp": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.HiroyukiFuruno%2Fkml/versions/0.20.4",
+    "homebrew": [
+      "kml.rb",
+      "kml@0.20.4.rb"
+    ]
+  },
+  "smoke": [
+    "macOS arm64 CLI and both MCP binaries",
+    "npm and PyPI CLI and MCP launch"
+  ],
+  "integrity": [
+    "Published crate matched the downloaded crates.io archive",
+    "MCP Registry matched the MCPB digest",
+    "Each checksum file matched the corresponding GitHub asset digest"
+  ],
+  "editor_marketplace": "Tracked by the existing v0.21.0 editor publication change."
+}

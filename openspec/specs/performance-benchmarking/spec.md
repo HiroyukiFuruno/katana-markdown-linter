@@ -17,6 +17,12 @@ thresholds.
 - **THEN** system は `tmp/reports/perf-report.json` を生成する
 - **THEN** report は case name、iterations、samples、total milliseconds、mean milliseconds、median milliseconds、min milliseconds、max milliseconds、standard deviation milliseconds を含む
 
+#### Scenario: Verify two rounds independently
+
+- **WHEN** both rounds of the verification cycle complete
+- **THEN** each round retains the dogfood, performance and cross-tool JSON reports and the comparison summary
+- **AND** the cycle removes only the idle build directory it created
+
 ### Requirement: system SHALL compare performance reports with a baseline
 
 システムは、current performance report と committed baseline を比較できなければならない（SHALL）。
