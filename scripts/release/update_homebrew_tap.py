@@ -59,7 +59,7 @@ class HomebrewTapUpdater:
         if current_sha:
             payload["sha"] = current_sha
         response = self._request("PUT", self._contents_url(tap_file.path), payload)
-        html_url = response.get("content", {}).get("html_url", tap_file.path)
+        html_url = required_string(response["content"], "html_url")
         print(f"Updated {html_url}")
 
     def _current_sha(self, path: str) -> str:
@@ -69,7 +69,7 @@ class HomebrewTapUpdater:
             if error.code == 404:
                 return ""
             raise
-        return str(response.get("sha", ""))
+        return required_string(response, "sha")
 
     def _request(self, method: str, url: str, payload: dict | None = None) -> dict:
         data = None if payload is None else json.dumps(payload).encode()
@@ -88,10 +88,17 @@ class HomebrewTapUpdater:
         return version if version.startswith("v") else f"v{version}"
 
 
+def required_string(response: dict, key: str) -> str:
+    value = response[key]
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"invalid GitHub response field: {key}")
+    return value
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
-    parser.add_argument("--repo", default="HiroyukiFuruno/homebrew-katana")
+    parser.add_argument("--repo", default="yukiyukiyukihiro/homebrew-katana")
     parser.add_argument("--branch", default="master")
     parser.add_argument("--formula-dir", default="Formula")
     parser.add_argument("--current-formula", required=True)

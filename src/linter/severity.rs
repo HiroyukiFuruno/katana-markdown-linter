@@ -32,7 +32,7 @@ impl SeverityMapBuilder {
         rules::markdown::MarkdownLinterOps::official_rules()
             .iter()
             .map(|rule| {
-                let severity = if SAFE_FIX_RULES.binary_search(&rule.id()).is_ok() {
+                let severity = if SAFE_FIX_RULES.contains(&rule.id()) {
                     options
                         .rules
                         .get(rule.id())

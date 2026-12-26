@@ -3,6 +3,10 @@
 verify_crates_io() {
   cargo_info="$(cargo info "${PACKAGE}@${VERSION_BARE}" --registry crates-io)"
   crate_version="$(printf '%s\n' "${cargo_info}" | sed -n 's/^version: //p')"
+  validate_crate_version
+}
+
+validate_crate_version() {
   if [[ "${crate_version}" != "${VERSION_BARE}" ]]; then
     echo "crates.io version mismatch: expected ${VERSION_BARE}, got ${crate_version:-missing}" >&2
     exit 1
@@ -11,7 +15,7 @@ verify_crates_io() {
 
 verify_npm_registry() {
   require_command npm
-  npm_registry_version="$(npm view "${PACKAGE}@${VERSION_BARE}" version 2>/dev/null || true)"
+  npm_registry_version="$(npm view "${PACKAGE}@${VERSION_BARE}" version)"
   if [[ "${npm_registry_version}" != "${VERSION_BARE}" ]]; then
     echo "npm registry version mismatch: expected ${VERSION_BARE}, got ${npm_registry_version:-missing}" >&2
     exit 1
@@ -20,7 +24,7 @@ verify_npm_registry() {
 
 verify_pypi_registry() {
   pypi_registry_version="$(
-    python3 -c 'import json, sys, urllib.request; package, version = sys.argv[1:3]; url = f"https://pypi.org/pypi/{package}/{version}/json"; print(json.load(urllib.request.urlopen(url, timeout=30))["info"]["version"])' "${PACKAGE}" "${VERSION_BARE}" 2>/dev/null || true
+    python3 -c 'import json, sys, urllib.request; package, version = sys.argv[1:3]; url = f"https://pypi.org/pypi/{package}/{version}/json"; print(json.load(urllib.request.urlopen(url, timeout=30))["info"]["version"])' "${PACKAGE}" "${VERSION_BARE}"
   )"
   if [[ "${pypi_registry_version}" != "${VERSION_BARE}" ]]; then
     echo "PyPI version mismatch: expected ${VERSION_BARE}, got ${pypi_registry_version:-missing}" >&2

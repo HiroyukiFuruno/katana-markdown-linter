@@ -1,4 +1,5 @@
 use crate::rules::markdown::helpers::RuleHelpers;
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 use crate::rules::markdown::{
     DiagnosticRange, DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule,
     OfficialRuleMeta,
@@ -7,40 +8,12 @@ use std::path::Path;
 
 pub struct NoMultipleBlanksRule;
 
-impl MarkdownRule for NoMultipleBlanksRule {
-    fn id(&self) -> &'static str {
-        "MD012"
-    }
+impl ConfiguredRule for NoMultipleBlanksRule {
+    const ID: &'static str = "MD012";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD012")
-    }
-
-    fn evaluate(&self, file_path: &Path, content: &str) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, None)
-    }
-
-    fn evaluate_configured(
-        &self,
-        file_path: &Path,
-        content: &str,
-        config: Option<&crate::types::RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, config)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&crate::types::RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD012");
-        let maximum = config
-            .and_then(|config| config.properties.get("maximum"))
-            .and_then(|value| value.parse::<usize>().ok())
-            .unwrap_or(1);
+        let maximum = settings.read("maximum", 1)?;
         let mut diagnostics = Vec::new();
         let mut consecutive_blanks = 0;
         let file_path = ctx.file_path();
@@ -60,7 +33,7 @@ impl MarkdownRule for NoMultipleBlanksRule {
             );
         }
         push_trailing_blank_diagnostic(&mut diagnostics, ctx, consecutive_blanks, maximum, meta);
-        diagnostics
+        Ok(diagnostics)
     }
 }
 

@@ -1,40 +1,25 @@
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 use crate::rules::markdown::{
     DiagnosticRange, DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule,
-    OfficialRuleMeta, RuleConfig,
 };
-use std::path::Path;
 
 /// MD043 / required-headings — Required headings.
 pub struct RequiredHeadingsRule;
 
-impl MarkdownRule for RequiredHeadingsRule {
-    fn id(&self) -> &'static str {
-        "MD043"
-    }
+impl ConfiguredRule for RequiredHeadingsRule {
+    const ID: &'static str = "MD043";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD043")
-    }
-
-    fn evaluate(&self, file_path: &Path, content: &str) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, None)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD043");
-        let Some(required) = required_headings(config) else {
-            return Vec::new();
+        let match_case = settings.read("match_case", false)?;
+        let Some(required) = settings.read::<Option<Vec<String>>>("headings", None)? else {
+            return Ok(Vec::new());
         };
-        if heading_structure_matches(ctx, &required, match_case(config)) {
-            return Vec::new();
+        if heading_structure_matches(ctx, &required, match_case) {
+            return Ok(Vec::new());
         }
 
-        vec![MarkdownDiagnostic {
+        Ok(vec![MarkdownDiagnostic {
             file: ctx.file_path().to_path_buf(),
             severity: DiagnosticSeverity::Warning,
             range: first_problem_range(ctx),
@@ -42,21 +27,8 @@ impl MarkdownRule for RequiredHeadingsRule {
             rule_id: meta.code.to_string(),
             official_meta: Some(meta),
             fix_info: None,
-        }]
+        }])
     }
-}
-
-fn required_headings(config: Option<&RuleConfig>) -> Option<Vec<String>> {
-    config
-        .and_then(|config| config.properties.get("headings"))
-        .and_then(|raw| serde_json::from_str::<Vec<String>>(raw).ok())
-}
-
-fn match_case(config: Option<&RuleConfig>) -> bool {
-    config
-        .and_then(|config| config.properties.get("match_case"))
-        .and_then(|value| value.parse::<bool>().ok())
-        .unwrap_or(false)
 }
 
 fn heading_structure_matches(

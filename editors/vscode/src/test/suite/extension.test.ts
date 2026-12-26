@@ -16,6 +16,7 @@ export async function run(): Promise<void> {
 	assert.strictEqual(extractKmlVersion('katana-markdown-linter 0.18.3'), '0.18.3');
 	assert.strictEqual(extractKmlVersion('not a version'), null);
 
+	assert.strictEqual(extractKmlVersion('failure 0.18.3'), null);
 	const extensionVersion = String(extension.packageJSON.version);
 	const versionLine = getVersionLine(extensionVersion);
 	assert.ok(versionLine, 'Extension package version should have a major and minor version.');

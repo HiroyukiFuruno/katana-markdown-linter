@@ -1,3 +1,4 @@
+use super::settings::{report, Evaluation};
 mod entries;
 mod entry_modules;
 mod official;
@@ -20,10 +21,23 @@ impl MarkdownLinterOps {
         severity_map: &std::collections::HashMap<&str, Option<DiagnosticSeverity>>,
         rule_configs: &std::collections::HashMap<String, crate::RuleConfig>,
     ) -> Vec<MarkdownDiagnostic> {
+        report(
+            file_path,
+            Self::try_evaluate_all(file_path, content, enabled, severity_map, rule_configs),
+        )
+    }
+
+    pub fn try_evaluate_all(
+        file_path: &std::path::Path,
+        content: &str,
+        enabled: bool,
+        severity_map: &std::collections::HashMap<&str, Option<DiagnosticSeverity>>,
+        rule_configs: &std::collections::HashMap<String, crate::RuleConfig>,
+    ) -> Result<Vec<MarkdownDiagnostic>, crate::Error> {
         let mut diagnostics = Vec::new();
 
         if !enabled {
-            return diagnostics;
+            return Ok(diagnostics);
         }
 
         let ctx = DocumentContext::new(file_path, content);
@@ -34,7 +48,7 @@ impl MarkdownLinterOps {
                 .copied()
                 .unwrap_or(Some(DiagnosticSeverity::Warning));
             if let Some(severity) = sev_opt {
-                let mut diags = rule.evaluate_context(&ctx, rule_configs.get(rule_id));
+                let mut diags = (rule.evaluate_context)(&ctx, rule_configs.get(rule_id))?;
                 for diagnostic in &mut diags {
                     diagnostic.severity = severity;
                 }
@@ -42,7 +56,7 @@ impl MarkdownLinterOps {
             }
         }
 
-        diagnostics
+        Ok(diagnostics)
     }
 
     pub fn official_rules() -> &'static [RuleEntry] {

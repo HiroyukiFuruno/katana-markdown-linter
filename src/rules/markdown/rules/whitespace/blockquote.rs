@@ -1,18 +1,16 @@
 use crate::rules::markdown::helpers::RuleHelpers;
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule, OfficialRuleMeta,
-    RuleConfig, RuleParityStatus,
+    RuleParityStatus,
 };
 use std::path::Path;
 
 pub struct NoMultipleSpaceBlockquoteRule;
 
-impl MarkdownRule for NoMultipleSpaceBlockquoteRule {
-    fn id(&self) -> &'static str {
-        "MD027"
-    }
-
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
+impl ConfiguredRule for NoMultipleSpaceBlockquoteRule {
+    const ID: &'static str = "MD027";
+    fn metadata() -> Option<OfficialRuleMeta> {
         Some(OfficialRuleMeta {
             code: "MD027",
             title: "no-multiple-space-blockquote",
@@ -30,31 +28,8 @@ impl MarkdownRule for NoMultipleSpaceBlockquoteRule {
         })
     }
 
-    fn evaluate(&self, file_path: &Path, content: &str) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, None)
-    }
-
-    fn evaluate_configured(
-        &self,
-        file_path: &Path,
-        content: &str,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, config)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
-        let include_list_items = config
-            .and_then(|config| config.properties.get("list_items"))
-            .map(|value| value != "false")
-            .unwrap_or(true);
-        self.evaluate_with_list_items(ctx, include_list_items)
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
+        Ok(self.evaluate_with_list_items(ctx, settings.read("list_items", true)?))
     }
 }
 

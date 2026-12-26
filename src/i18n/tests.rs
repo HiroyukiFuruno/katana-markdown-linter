@@ -31,11 +31,11 @@ fn public_locale_resolvers_accept_ui_language_codes() {
 #[test]
 fn explicit_locale_overrides_os_locale_and_unsupported_os_falls_back_to_english() {
     assert_eq!(
-        Locale::resolve_with(Some("en"), |_| Some("ja_JP.UTF-8".to_string())),
+        Locale::resolve_with(Some("en"), |_| Ok(Some("ja_JP.UTF-8".to_string()))),
         Ok(Locale::En)
     );
     assert_eq!(
-        Locale::resolve_with(None, |_| Some("sv_SE.UTF-8".to_string())),
+        Locale::resolve_with(None, |_| Ok(Some("sv_SE.UTF-8".to_string()))),
         Ok(Locale::En)
     );
 }

@@ -21,27 +21,23 @@ info "Cleaning up old coverage data..."
 cargo llvm-cov clean --workspace
 
 info "Running workspace tests with llvm-cov (-j $JOBS)..."
-if [ -n "$COVERAGE_IGNORE" ]; then
-    cargo llvm-cov --no-report --jobs "$JOBS" --workspace -q \
-        -- --test-threads="$JOBS"
-else
-    cargo llvm-cov --no-report --jobs "$JOBS" --workspace -q \
-        -- --test-threads="$JOBS"
-fi
+cargo llvm-cov --no-report --jobs "$JOBS" --workspace -q \
+    -- --test-threads="$JOBS"
 
 info "Analyzing coverage report for truly unreachable lines..."
-
-UNCOV=$(cargo llvm-cov report \
-    ${COVERAGE_IGNORE:+--ignore-filename-regex "$COVERAGE_IGNORE"} \
-    --text 2>&1 | grep '^ *[0-9]*|  *0|' | grep -vE 'panic!|^[^|]*\|[^|]*\|[[:space:]]*((\}[;,]?)|(\}\);?))[[:space:]]*$|return None;|return;|continue[;,]|\)\?;' | wc -l || true)
-
-UNCOV=$(echo "$UNCOV" | xargs)
+REPORT_DIR="$(mktemp -d)"
+trap 'rm -f "$REPORT_DIR/coverage" "$REPORT_DIR/uncovered"; rmdir "$REPORT_DIR"' EXIT
+cargo llvm-cov report --ignore-filename-regex "$COVERAGE_IGNORE" --text > "$REPORT_DIR/coverage"
+awk '
+    /^ *[0-9]+[|] *[0-9]+[|]/ { lines++ }
+    /^ *[0-9]+[|]  *0[|]/ && !/panic!|^[^|]*\|[^|]*\|[[:space:]]*((\}[;,]?)|(\}\);?))[[:space:]]*$|return None;|return;|continue[;,]|\)\?;/ { print }
+    END { if (!lines) exit 1 }
+' "$REPORT_DIR/coverage" > "$REPORT_DIR/uncovered"
+UNCOV="$(awk 'END { print NR }' "$REPORT_DIR/uncovered")"
 
 if [[ "$UNCOV" -ne 0 ]]; then
-    error "WARN: $UNCOV lines were never executed"
-    cargo llvm-cov report \
-        ${COVERAGE_IGNORE:+--ignore-filename-regex "$COVERAGE_IGNORE"} \
-        --text 2>&1 | grep '^ *[0-9]*|  *0|' | grep -vE 'panic!|^[^|]*\|[^|]*\|[[:space:]]*((\}[;,]?)|(\}\);?))[[:space:]]*$|return None;|return;|continue[;,]|\)\?;'
+    info "$UNCOV lines were never executed"
+    cat "$REPORT_DIR/uncovered"
     if [[ "$COVERAGE_MODE" == "blocking" ]]; then
         if [[ ! -f "$BASELINE_FILE" ]]; then
             error "Coverage baseline file is missing: $BASELINE_FILE"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="${KATANA_CLEANUP_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"
+REPO_ROOT="${KATANA_CLEANUP_REPO_ROOT:-$(git rev-parse --show-toplevel)}"
 if [[ -z "${REPO_ROOT}" ]]; then
   echo "Could not determine repository root. Run inside a git repository." >&2
   exit 1

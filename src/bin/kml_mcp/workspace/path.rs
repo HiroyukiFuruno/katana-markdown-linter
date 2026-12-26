@@ -31,7 +31,7 @@ pub(super) fn reject_symlink_components(root: &Path, relative: &Path) -> Result<
     for component in relative.components() {
         if let Component::Normal(value) = component {
             current.push(value);
-            if is_symlink(&current) {
+            if is_symlink(&current)? {
                 return Err(format!(
                     "symbolic paths are not allowed: {}",
                     relative.display()
@@ -50,8 +50,10 @@ pub(super) fn read_markdown_file(path: &Path) -> Result<String, String> {
         .map_err(|error| format!("file is not UTF-8 or could not be read: {error}"))
 }
 
-fn is_symlink(path: &Path) -> bool {
-    std::fs::symlink_metadata(path)
-        .map(|metadata| metadata.file_type().is_symlink())
-        .unwrap_or(false)
+fn is_symlink(path: &Path) -> Result<bool, String> {
+    match std::fs::symlink_metadata(path) {
+        Ok(metadata) => Ok(metadata.is_symlink()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(format!("cannot inspect {}: {error}", path.display())),
+    }
 }

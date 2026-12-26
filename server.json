@@ -4,17 +4,17 @@
   "title": "KatanA Markdown Linter",
   "description": "Markdown linter, workspace-scoped stdio MCP server, and self-hosted text-only remote MCP server.",
   "repository": {
-    "url": "https://github.com/HiroyukiFuruno/katana-markdown-linter",
+    "url": "https://github.com/yukiyukiyukihiro/katana-markdown-linter",
     "source": "github",
     "id": "1218222437"
   },
-  "version": "0.20.4",
-  "websiteUrl": "https://github.com/HiroyukiFuruno/katana-markdown-linter/blob/main/docs/mcp-server.md",
+  "version": "0.20.5",
+  "websiteUrl": "https://github.com/yukiyukiyukihiro/katana-markdown-linter/blob/master/docs/mcp-server.md",
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/HiroyukiFuruno/katana-markdown-linter/releases/download/v0.20.4/katana-markdown-linter-0.20.4.mcpb",
-      "version": "0.20.4",
+      "identifier": "https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/v0.20.5/katana-markdown-linter-0.20.5.mcpb",
+      "version": "0.20.5",
       "transport": {
         "type": "stdio"
       }

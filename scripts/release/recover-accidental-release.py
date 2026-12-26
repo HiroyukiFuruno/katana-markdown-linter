@@ -12,25 +12,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 
-
-@dataclass(frozen=True, order=True)
-class StableVersion:
-    major: int
-    minor: int
-    patch: int
-
-    @classmethod
-    def parse(cls, value: str) -> "StableVersion":
-        match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", value.strip())
-        if match is None:
-            raise ValueError(f"expected stable version like v1.2.3, got {value!r}")
-        return cls(*(int(group) for group in match.groups()))
-
-    def bare(self) -> str:
-        return f"{self.major}.{self.minor}.{self.patch}"
-
-    def tag(self) -> str:
-        return f"v{self.bare()}"
+from published_versions import StableVersion, release_line_error
 
 
 @dataclass(frozen=True)
@@ -51,8 +33,8 @@ class AccidentalReleaseRecovery:
             raise SystemExit("replacement version must be lower than the accidental version.")
 
     def run(self) -> int:
-        sanity_error = self._target_sanity_error(self.bad_version)
-        if sanity_error == "":
+        sanity_error = release_line_error(self.bad_version, self.latest_version)
+        if sanity_error is None:
             print(
                 f"{self.bad_version.tag()} is not flagged as a suspicious release target.",
                 file=sys.stderr,
@@ -67,43 +49,21 @@ class AccidentalReleaseRecovery:
     def _latest_prior_version(self) -> StableVersion:
         if self.args.latest_version:
             return StableVersion.parse(self.args.latest_version)
-        versions = []
-        subprocess.run(
-            ["git", "fetch", "--quiet", "--tags", self.args.remote],
-            check=False,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        result = subprocess.run(
-            ["git", "tag", "--list", "v[0-9]*.[0-9]*.[0-9]*"],
-            check=True,
+        refs = subprocess.check_output(
+            ["git", "ls-remote", "--tags", "--refs", "--", self.args.remote],
             text=True,
-            stdout=subprocess.PIPE,
         )
-        for line in result.stdout.splitlines():
-            try:
-                version = StableVersion.parse(line)
-            except ValueError:
-                continue
-            if version < self.bad_version:
-                versions.append(version)
+        versions = []
+        for row in refs.splitlines():
+            _, ref = row.split("\t", 1)
+            match = re.fullmatch(r"refs/tags/(v\d+\.\d+\.\d+)", ref)
+            if match:
+                version = StableVersion.parse(match.group(1))
+                if version < self.bad_version:
+                    versions.append(version)
         if not versions:
             raise SystemExit("no prior stable release tag found.")
         return max(versions)
-
-    def _target_sanity_error(self, version: StableVersion) -> str:
-        command = [
-            sys.executable,
-            "scripts/release/verify-release-target.py",
-            "--target-version",
-            version.tag(),
-            "--latest-version",
-            self.latest_version.tag(),
-        ]
-        result = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        if result.returncode == 0:
-            return ""
-        return result.stderr.strip()
 
     def _steps(self) -> list[RecoveryStep]:
         package = self.args.package
@@ -185,8 +145,8 @@ def main() -> int:
     for option in ("bad-version", "replacement-version", "latest-version"):
         parser.add_argument(f"--{option}", required=option == "bad-version")
     parser.add_argument("--package", default="katana-markdown-linter")
-    parser.add_argument("--repo", default="HiroyukiFuruno/katana-markdown-linter")
-    parser.add_argument("--homebrew-tap", default="HiroyukiFuruno/homebrew-katana")
+    parser.add_argument("--repo", default="yukiyukiyukihiro/katana-markdown-linter")
+    parser.add_argument("--homebrew-tap", default="yukiyukiyukihiro/homebrew-katana")
     parser.add_argument("--remote", default="origin")
     parser.add_argument("--output", choices=["text", "json"], default="text")
     parser.add_argument("--execute", action="store_true")

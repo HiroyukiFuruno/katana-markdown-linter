@@ -1,33 +1,18 @@
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 use crate::rules::markdown::{
     DiagnosticRange, DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule,
-    OfficialRuleMeta, RuleConfig,
+    OfficialRuleMeta,
 };
-use std::path::Path;
 
 /// MD009 / no-trailing-spaces — Trailing spaces.
 pub struct NoTrailingSpacesRule;
 
-impl MarkdownRule for NoTrailingSpacesRule {
-    fn id(&self) -> &'static str {
-        "MD009"
-    }
+impl ConfiguredRule for NoTrailingSpacesRule {
+    const ID: &'static str = "MD009";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD009")
-    }
-
-    fn evaluate(&self, file_path: &Path, content: &str) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, None)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD009");
-        let options = NoTrailingSpacesOptions::from_config(config);
+        let options = NoTrailingSpacesOptions::from_config(settings)?;
         let mut diagnostics = Vec::new();
         for (i, line) in ctx.lines().iter().enumerate() {
             if ctx.is_code_line(i) && !options.code_blocks {
@@ -47,7 +32,7 @@ impl MarkdownRule for NoTrailingSpacesRule {
                 &meta,
             ));
         }
-        diagnostics
+        Ok(diagnostics)
     }
 }
 
@@ -87,21 +72,12 @@ struct NoTrailingSpacesOptions {
 }
 
 impl NoTrailingSpacesOptions {
-    fn from_config(config: Option<&RuleConfig>) -> Self {
-        Self {
-            br_spaces: config
-                .and_then(|config| config.properties.get("br_spaces"))
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(2),
-            code_blocks: config
-                .and_then(|config| config.properties.get("code_blocks"))
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(false),
-            strict: config
-                .and_then(|config| config.properties.get("strict"))
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(false),
-        }
+    fn from_config(settings: Settings<'_>) -> Result<Self, crate::Error> {
+        Ok(Self {
+            br_spaces: settings.read("br_spaces", 2)?,
+            code_blocks: settings.read("code_blocks", false)?,
+            strict: settings.read("strict", false)?,
+        })
     }
 
     fn allows_trailing_spaces(&self, trailing_spaces: usize) -> bool {
@@ -112,6 +88,8 @@ impl NoTrailingSpacesOptions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::RuleConfig;
+    use std::path::Path;
 
     #[test]
     fn fixes_trailing_spaces() {

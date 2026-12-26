@@ -2,10 +2,11 @@ use katana_markdown_linter::{LintOptions, MarkdownLinter};
 use serde_json::Value;
 use std::fs;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+#[path = "support/workspace.rs"]
+mod workspace;
+use workspace::TestDir;
 
 const INPUT: &str = "#Title\n\n\nParagraph\n";
 const EXPECTED: &str = "# Title\n\nParagraph\n";
@@ -30,7 +31,7 @@ fn public_fix_applies_syntax_before_layout_and_is_idempotent() {
 
 #[test]
 fn cli_check_fix_writes_ordered_converged_output_and_second_run_is_unchanged() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("fix_engine_regressions");
     let file = dir.path().join("fix-order.md");
     fs::write(&file, INPUT).expect("fixture should be written");
 
@@ -57,7 +58,7 @@ fn cli_check_fix_writes_ordered_converged_output_and_second_run_is_unchanged() {
 
 #[test]
 fn conflicting_layout_policy_returns_json_error_and_preserves_failed_input() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("fix_engine_regressions");
     let file = dir.path().join("cycle.md");
     let successful_file = dir.path().join("successful.md");
     let config = dir.path().join(".markdownlint.json");
@@ -98,7 +99,7 @@ fn conflicting_layout_policy_returns_json_error_and_preserves_failed_input() {
 
 #[test]
 fn stdin_conflicting_layout_policy_returns_json_error_without_fixed_content() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("fix_engine_regressions");
     let config = dir.path().join(".markdownlint.json");
     fs::write(
         &config,
@@ -156,33 +157,4 @@ fn run_kml_with_stdin(args: &[&str], input: &str) -> std::process::Output {
 
 fn path(path: &Path) -> String {
     path.display().to_string()
-}
-
-struct TestDir(PathBuf);
-
-impl TestDir {
-    fn new() -> Self {
-        static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
-        let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("system clock should be available")
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "kml-fix-engine-{}-{nonce}-{sequence}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&path).expect("temporary fixture directory should be created");
-        Self(path)
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TestDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
 }

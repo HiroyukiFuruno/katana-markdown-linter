@@ -30,12 +30,18 @@ impl Locale {
     }
 
     pub fn resolve(explicit: Option<&str>) -> Result<Self, LocaleError> {
-        Self::resolve_with(explicit, |key| std::env::var(key).ok())
+        Self::resolve_with(explicit, |key| match std::env::var(key) {
+            Ok(value) => Ok(Some(value)),
+            Err(std::env::VarError::NotPresent) => Ok(None),
+            Err(std::env::VarError::NotUnicode(_)) => Err(LocaleError {
+                locale: key.to_owned(),
+            }),
+        })
     }
 
     pub(crate) fn resolve_with(
         explicit: Option<&str>,
-        get_env: impl Fn(&str) -> Option<String>,
+        get_env: impl Fn(&str) -> Result<Option<String>, LocaleError>,
     ) -> Result<Self, LocaleError> {
         if let Some(locale) = explicit {
             return Self::parse(locale).ok_or_else(|| LocaleError {
@@ -44,7 +50,7 @@ impl Locale {
         }
 
         for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-            if let Some(value) = get_env(key) {
+            if let Some(value) = get_env(key)? {
                 if let Some(locale) = Self::parse(&value) {
                     return Ok(locale);
                 }

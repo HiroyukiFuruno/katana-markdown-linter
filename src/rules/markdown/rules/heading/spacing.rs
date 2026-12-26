@@ -3,17 +3,12 @@ use crate::rules::markdown::helpers::RuleHelpers;
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, OfficialRuleMeta,
 };
-use crate::types::RuleConfig;
 
 pub(super) fn check_headings(
     ctx: &DocumentContext<'_>,
-    config: Option<&RuleConfig>,
+    include_front_matter: bool,
     meta: &OfficialRuleMeta,
 ) -> Vec<MarkdownDiagnostic> {
-    let include_front_matter = config
-        .and_then(|config| config.properties.get("include_front_matter"))
-        .and_then(|value| value.parse().ok())
-        .unwrap_or(false);
     let mut diagnostics = Vec::new();
     for heading in ctx.headings() {
         let i = heading.line;

@@ -1,52 +1,27 @@
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule, OfficialRuleMeta,
 };
-use crate::types::RuleConfig;
 use std::collections::HashMap;
-use std::path::Path;
 
 /// MD054 / link-style — Link style.
 pub struct LinkStyleRule;
 
-impl MarkdownRule for LinkStyleRule {
-    fn id(&self) -> &'static str {
-        "MD054"
-    }
+impl ConfiguredRule for LinkStyleRule {
+    const ID: &'static str = "MD054";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD054")
-    }
-
-    fn evaluate(&self, _file_path: &Path, _content: &str) -> Vec<MarkdownDiagnostic> {
-        Vec::new()
-    }
-
-    fn evaluate_configured(
-        &self,
-        file_path: &Path,
-        content: &str,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, config)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
-        if collapsed_references_allowed(config) {
-            return Vec::new();
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
+        if settings.read("collapsed", true)? {
+            return Ok(Vec::new());
         }
 
         let definitions = link_definitions(ctx);
         if !has_mixed_link_styles(ctx, &definitions) {
-            return Vec::new();
+            return Ok(Vec::new());
         }
 
         let meta = self.official_meta().expect("always Some for MD054");
-        collect_collapsed(ctx, &definitions, &meta)
+        Ok(collect_collapsed(ctx, &definitions, &meta))
     }
 }
 
@@ -112,13 +87,6 @@ fn collapsed_diagnostic(
     }
 }
 
-fn collapsed_references_allowed(config: Option<&RuleConfig>) -> bool {
-    config
-        .and_then(|config| config.properties.get("collapsed"))
-        .and_then(|value| value.parse::<bool>().ok())
-        .unwrap_or(true)
-}
-
 fn link_definitions(ctx: &DocumentContext<'_>) -> HashMap<String, String> {
     let mut definitions = HashMap::new();
     for definition in ctx.reference_definitions() {
@@ -135,6 +103,8 @@ fn link_definitions(ctx: &DocumentContext<'_>) -> HashMap<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::RuleConfig;
+    use std::path::Path;
 
     #[test]
     fn fixes_collapsed_reference_to_inline_when_definition_exists() {

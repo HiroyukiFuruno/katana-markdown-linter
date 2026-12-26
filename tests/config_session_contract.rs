@@ -1,12 +1,13 @@
 use katana_markdown_linter::cli::{Cli, CliWorkflow, Command, OutputFormat};
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::Path;
+#[path = "support/workspace.rs"]
+mod workspace;
+use workspace::TestDir;
 
 #[test]
 fn consecutive_cli_workflow_runs_observe_config_changes() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("config_session_contract");
     let file = dir.path().join("input.md");
     let config = dir.path().join(".markdownlint.json");
     fs::write(&file, "#Title\n").unwrap();
@@ -34,7 +35,7 @@ fn consecutive_cli_workflow_runs_observe_config_changes() {
 
 #[test]
 fn consecutive_formatter_runs_observe_layout_property_changes() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("config_session_contract");
     let file = dir.path().join("input.md");
     let config = dir.path().join(".markdownlint.json");
     fs::write(&file, "- outer\n    - inner\n").unwrap();
@@ -58,7 +59,7 @@ fn consecutive_formatter_runs_observe_layout_property_changes() {
 
 #[test]
 fn nearest_child_config_wins_and_explicit_config_overrides_discovery() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("config_session_contract");
     let child = dir.path().join("child");
     fs::create_dir_all(&child).unwrap();
     let parent_config = dir.path().join(".markdownlint.json");
@@ -97,7 +98,7 @@ fn nearest_child_config_wins_and_explicit_config_overrides_discovery() {
 
 #[test]
 fn invalid_config_keeps_strict_and_ignore_error_behavior() {
-    let dir = TestDir::new();
+    let dir = TestDir::new("config_session_contract");
     let file = dir.path().join("input.md");
     let config = dir.path().join("invalid.json");
     let original = "#Title\n";
@@ -130,33 +131,4 @@ fn invalid_config_keeps_strict_and_ignore_error_behavior() {
 
 fn path(path: &Path) -> String {
     path.display().to_string()
-}
-
-struct TestDir(PathBuf);
-
-impl TestDir {
-    fn new() -> Self {
-        static SEQUENCE: AtomicUsize = AtomicUsize::new(0);
-        let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
-        let nonce = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "kml-config-session-contract-{}-{nonce}-{sequence}",
-            std::process::id()
-        ));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
-    }
-
-    fn path(&self) -> &Path {
-        &self.0
-    }
-}
-
-impl Drop for TestDir {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
 }

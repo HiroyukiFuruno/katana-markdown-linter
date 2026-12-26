@@ -96,16 +96,19 @@ pub(super) fn render_config(command: ConfigCommand, cli: &Cli) -> Result<String,
             serde_json::to_string_pretty(&MarkdownLintConfig::schema())
                 .map_err(|err| err.to_string())?
         )),
-        ConfigCommand::Get => {
-            let config = MarkdownLintConfig::load(&path).map_err(|err| err.to_string())?;
-            match cli.format {
-                OutputFormat::Text | OutputFormat::Json => Ok(format!(
-                    "{}\n",
-                    serde_json::to_string_pretty(&config.raw).map_err(|err| err.to_string())?
-                )),
-            }
-        }
+        ConfigCommand::Get => render_settings(&path, cli.config.is_some()),
     }
+}
+
+fn render_settings(path: &std::path::Path, explicit: bool) -> Result<String, String> {
+    let config = if explicit {
+        MarkdownLintConfig::load_required(path)
+    } else {
+        MarkdownLintConfig::load(path)
+    }
+    .map_err(|err| err.to_string())?;
+    let rendered = serde_json::to_string_pretty(&config.raw).map_err(|err| err.to_string())?;
+    Ok(format!("{rendered}\n"))
 }
 
 pub(super) fn prompt_unsafe_confirmation(

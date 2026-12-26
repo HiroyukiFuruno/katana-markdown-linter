@@ -2,11 +2,11 @@
 set -euo pipefail
 
 VERSION_BARE="${1:?version is required}"
-REPO="${2:-${GH_REPO:-HiroyukiFuruno/katana-markdown-linter}}"
+REPO="${2:-${GH_REPO:-yukiyukiyukihiro/katana-markdown-linter}}"
 PACKAGE="${3:-katana-markdown-linter}"
 TAG="v${VERSION_BARE}"
 VERIFY_OUTPUT_DIR="${VERIFY_OUTPUT_DIR:-target/release-verify/${TAG}}"
-HOMEBREW_TAP_REPO="${HOMEBREW_TAP_REPO:-HiroyukiFuruno/homebrew-katana}"
+HOMEBREW_TAP_REPO="${HOMEBREW_TAP_REPO:-yukiyukiyukihiro/homebrew-katana}"
 HOMEBREW_TAP_BRANCH="${HOMEBREW_TAP_BRANCH:-master}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TMP_ROOT=""

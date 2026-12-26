@@ -131,12 +131,14 @@
             "indent": {
               "default": 2,
               "description": "Spaces for indent",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "start_indent": {
               "default": 2,
               "description": "Spaces for first level indent",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "start_indented": {
               "default": false,
@@ -162,7 +164,8 @@
             "br_spaces": {
               "default": 2,
               "description": "Spaces for line break",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "code_blocks": {
               "default": false,
@@ -219,7 +222,8 @@
             "spaces_per_tab": {
               "default": 1,
               "description": "Number of spaces for each hard tab",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -264,7 +268,8 @@
             "maximum": {
               "default": 1,
               "description": "Consecutive blank lines",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -285,7 +290,8 @@
             "code_block_line_length": {
               "default": 80,
               "description": "Number of characters for code blocks",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "code_blocks": {
               "default": true,
@@ -299,7 +305,8 @@
             "heading_line_length": {
               "default": 80,
               "description": "Number of characters for headings",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "headings": {
               "default": true,
@@ -309,7 +316,8 @@
             "line_length": {
               "default": 80,
               "description": "Number of characters",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "stern": {
               "default": false,
@@ -454,11 +462,13 @@
             "lines_above": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "minimum": 0,
+                  "type": "integer"
                 },
                 {
                   "items": {
-                    "type": "number"
+                    "minimum": 0,
+                    "type": "integer"
                   },
                   "type": "array"
                 }
@@ -469,11 +479,13 @@
             "lines_below": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "minimum": 0,
+                  "type": "integer"
                 },
                 {
                   "items": {
-                    "type": "number"
+                    "minimum": 0,
+                    "type": "integer"
                   },
                   "type": "array"
                 }
@@ -554,7 +566,8 @@
             "level": {
               "default": 1,
               "description": "Heading level",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -680,22 +693,26 @@
             "ol_multi": {
               "default": 1,
               "description": "Spaces for multi-line ordered list items",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "ol_single": {
               "default": 1,
               "description": "Spaces for single-line ordered list items",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "ul_multi": {
               "default": 1,
               "description": "Spaces for multi-line unordered list items",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "ul_single": {
               "default": 1,
               "description": "Spaces for single-line unordered list items",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -974,7 +991,8 @@
             "level": {
               "default": 1,
               "description": "Heading level",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -1569,11 +1587,13 @@
             "lines_above": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "minimum": 0,
+                  "type": "integer"
                 },
                 {
                   "items": {
-                    "type": "number"
+                    "minimum": 0,
+                    "type": "integer"
                   },
                   "type": "array"
                 }
@@ -1584,11 +1604,13 @@
             "lines_below": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "minimum": 0,
+                  "type": "integer"
                 },
                 {
                   "items": {
-                    "type": "number"
+                    "minimum": 0,
+                    "type": "integer"
                   },
                   "type": "array"
                 }
@@ -1850,7 +1872,8 @@
             "level": {
               "default": 1,
               "description": "Heading level",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -1885,7 +1908,8 @@
             "level": {
               "default": 1,
               "description": "Heading level",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -2009,7 +2033,8 @@
             "code_block_line_length": {
               "default": 80,
               "description": "Number of characters for code blocks",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "code_blocks": {
               "default": true,
@@ -2023,7 +2048,8 @@
             "heading_line_length": {
               "default": 80,
               "description": "Number of characters for headings",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "headings": {
               "default": true,
@@ -2033,7 +2059,8 @@
             "line_length": {
               "default": 80,
               "description": "Number of characters",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "stern": {
               "default": false,
@@ -2203,22 +2230,26 @@
             "ol_multi": {
               "default": 1,
               "description": "Spaces for multi-line ordered list items",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "ol_single": {
               "default": 1,
               "description": "Spaces for single-line ordered list items",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "ul_multi": {
               "default": 1,
               "description": "Spaces for multi-line unordered list items",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "ul_single": {
               "default": 1,
               "description": "Spaces for single-line unordered list items",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -2386,7 +2417,8 @@
             "spaces_per_tab": {
               "default": 1,
               "description": "Number of spaces for each hard tab",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -2487,7 +2519,8 @@
             "maximum": {
               "default": 1,
               "description": "Consecutive blank lines",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -2678,7 +2711,8 @@
             "br_spaces": {
               "default": 2,
               "description": "Spaces for line break",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "code_blocks": {
               "default": false,
@@ -2867,7 +2901,8 @@
             "level": {
               "default": 1,
               "description": "Heading level",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -2897,7 +2932,8 @@
             "level": {
               "default": 1,
               "description": "Heading level",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "type": "object"
@@ -3060,12 +3096,14 @@
             "indent": {
               "default": 2,
               "description": "Spaces for indent",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "start_indent": {
               "default": 2,
               "description": "Spaces for first level indent",
-              "type": "number"
+              "minimum": 0,
+              "type": "integer"
             },
             "start_indented": {
               "default": false,

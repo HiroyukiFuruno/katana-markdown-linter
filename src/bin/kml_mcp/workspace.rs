@@ -33,7 +33,7 @@ impl Workspace {
         let clean = clean_relative_path(relative_path)?;
         let path = self.root.join(&clean);
         reject_symlink_components(&self.root, &clean)?;
-        if !path.exists() {
+        if !path.try_exists().map_err(|error| error.to_string())? {
             return Err(format!("workspace path does not exist: {relative_path}"));
         }
         Ok(path)
@@ -124,22 +124,26 @@ impl Workspace {
     }
 
     fn load_options(&self, config_path: Option<&str>) -> Result<LintOptions, String> {
-        let config = if let Some(config_path) = config_path {
-            MarkdownLintConfig::load(&self.resolve_existing(config_path)?)
-        } else {
-            MarkdownLintConfig::load(&self.default_config_path())
-        }
-        .map_err(|error| error.to_string())?;
-
+        let path = match config_path {
+            Some(name) => Some(self.resolve_existing(name)?),
+            None => self.default_config_path()?,
+        };
+        let config = match path {
+            Some(path) => MarkdownLintConfig::load_required(&path).map_err(|e| e.to_string())?,
+            None => MarkdownLintConfig::default(),
+        };
         config.validated_lint_options()
     }
 
-    fn default_config_path(&self) -> PathBuf {
-        let json = self.root.join(".markdownlint.json");
-        if json.exists() {
-            return json;
+    fn default_config_path(&self) -> Result<Option<PathBuf>, String> {
+        for name in [".markdownlint.json", ".markdownlint.jsonc"] {
+            reject_symlink_components(&self.root, Path::new(name))?;
+            let path = self.root.join(name);
+            if path.try_exists().map_err(|error| error.to_string())? {
+                return Ok(Some(path));
+            }
         }
-        self.root.join(".markdownlint.jsonc")
+        Ok(None)
     }
 }
 

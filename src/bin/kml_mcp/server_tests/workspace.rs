@@ -5,7 +5,7 @@ const INVALID_UTF8_PREFIX: [u8; 2] = [0xff, 0xfe];
 #[tokio::test]
 async fn file_tools_check_and_preview_inside_workspace() {
     let workspace = workspace_with_bad_heading("mcp-file-preview");
-    let server = server_for_workspace(&workspace);
+    let server = server_for_workspace(workspace.path());
 
     let Json(check) = server
         .check_file(Parameters(FileRequest {
@@ -30,7 +30,7 @@ async fn file_tools_check_and_preview_inside_workspace() {
     assert!(preview.diff.contains("-#Title"));
     assert!(preview.diff.contains("+# Title"));
     assert_eq!(
-        std::fs::read_to_string(workspace.join("bad.md")).unwrap(),
+        std::fs::read_to_string(workspace.path().join("bad.md")).unwrap(),
         "#Title\n"
     );
 }
@@ -38,7 +38,7 @@ async fn file_tools_check_and_preview_inside_workspace() {
 #[tokio::test]
 async fn apply_requires_opt_in_and_updates_workspace_file() {
     let workspace = workspace_with_bad_heading("mcp-file-apply");
-    let server = server_for_workspace(&workspace);
+    let server = server_for_workspace(workspace.path());
     let request = |apply| {
         Parameters(FixFileApplyRequest {
             path: "bad.md".to_string(),
@@ -60,7 +60,7 @@ async fn apply_requires_opt_in_and_updates_workspace_file() {
         .expect("apply should succeed");
     assert!(apply.changed);
     assert_eq!(
-        std::fs::read_to_string(workspace.join("bad.md")).unwrap(),
+        std::fs::read_to_string(workspace.path().join("bad.md")).unwrap(),
         "# Title\n"
     );
 }
@@ -68,10 +68,10 @@ async fn apply_requires_opt_in_and_updates_workspace_file() {
 #[tokio::test]
 async fn check_directory_respects_gitignore() {
     let workspace = temp_workspace("mcp-directory");
-    write_file(&workspace, ".gitignore", "ignored.md\n");
-    write_file(&workspace, "kept.md", "#Title\n");
-    write_file(&workspace, "ignored.md", "#Title\n");
-    let server = server_for_workspace(&workspace);
+    write_file(workspace.path(), ".gitignore", "ignored.md\n");
+    write_file(workspace.path(), "kept.md", "#Title\n");
+    write_file(workspace.path(), "ignored.md", "#Title\n");
+    let server = server_for_workspace(workspace.path());
 
     let Json(response) = server
         .check_directory(Parameters(DirectoryRequest {
@@ -94,8 +94,8 @@ async fn check_directory_respects_gitignore() {
 #[tokio::test]
 async fn workspace_policy_rejects_parent_paths() {
     let workspace = temp_workspace("mcp-path-policy");
-    write_file(&workspace, "bad.md", "#Title\n");
-    let server = server_for_workspace(&workspace);
+    write_file(workspace.path(), "bad.md", "#Title\n");
+    let server = server_for_workspace(workspace.path());
 
     let parent = workspace_path_error(&server, "../bad.md").await;
     assert!(parent.contains("inside the workspace root"));
@@ -105,10 +105,13 @@ async fn workspace_policy_rejects_parent_paths() {
 #[tokio::test]
 async fn workspace_policy_rejects_symbolic_paths() {
     let workspace = temp_workspace("mcp-symlink-policy");
-    write_file(&workspace, "bad.md", "#Title\n");
-    let server = server_for_workspace(&workspace);
-    std::os::unix::fs::symlink(workspace.join("bad.md"), workspace.join("link.md"))
-        .expect("symlink should be created");
+    write_file(workspace.path(), "bad.md", "#Title\n");
+    let server = server_for_workspace(workspace.path());
+    std::os::unix::fs::symlink(
+        workspace.path().join("bad.md"),
+        workspace.path().join("link.md"),
+    )
+    .expect("symlink should be created");
     let error = workspace_path_error(&server, "link.md").await;
     assert!(error.contains("Symbolic") || error.contains("symbolic"));
 }
@@ -130,9 +133,9 @@ async fn workspace_path_error(server: &KmlMcpServer, path: &str) -> String {
 #[tokio::test]
 async fn check_file_reports_non_utf8_file_as_error() {
     let workspace = temp_workspace("mcp-non-utf8");
-    std::fs::write(workspace.join("binary.md"), INVALID_UTF8_PREFIX)
+    std::fs::write(workspace.path().join("binary.md"), INVALID_UTF8_PREFIX)
         .expect("binary fixture should be written");
-    let server = server_for_workspace(&workspace);
+    let server = server_for_workspace(workspace.path());
 
     let message = match server
         .check_file(Parameters(FileRequest {
@@ -149,9 +152,13 @@ async fn check_file_reports_non_utf8_file_as_error() {
     assert!(message.contains("not UTF-8") || message.contains("could not be read"));
 }
 
-fn workspace_with_bad_heading(name: &str) -> std::path::PathBuf {
+fn workspace_with_bad_heading(name: &str) -> TempDir {
     let workspace = temp_workspace(name);
-    write_file(&workspace, "bad.md", "#Title\n");
-    write_file(&workspace, ".markdownlint.json", "{ \"default\": true }\n");
+    write_file(workspace.path(), "bad.md", "#Title\n");
+    write_file(
+        workspace.path(),
+        ".markdownlint.json",
+        "{ \"default\": true }\n",
+    );
     workspace
 }

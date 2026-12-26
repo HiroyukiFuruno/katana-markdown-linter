@@ -6,7 +6,7 @@ mod workspace;
 use super::*;
 use rmcp::handler::server::wrapper::Parameters;
 use serde_json::json;
-use std::time::{SystemTime, UNIX_EPOCH};
+use tempfile::TempDir;
 
 #[test]
 fn tool_list_includes_workspace_tools_without_directory_apply() {
@@ -38,14 +38,11 @@ fn server_for_workspace(path: &std::path::Path) -> KmlMcpServer {
     KmlMcpServer::with_workspace(Workspace::new(path.to_path_buf()).unwrap())
 }
 
-fn temp_workspace(name: &str) -> std::path::PathBuf {
-    let id = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("time should be monotonic")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("katana-markdown-linter-{name}-{id}"));
-    std::fs::create_dir_all(&path).expect("temp workspace should be created");
-    path
+fn temp_workspace(name: &str) -> TempDir {
+    tempfile::Builder::new()
+        .prefix(name)
+        .tempdir()
+        .expect("create MCP workspace")
 }
 
 fn write_file(root: &std::path::Path, path: &str, content: &str) {

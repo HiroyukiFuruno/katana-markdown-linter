@@ -8,7 +8,7 @@ impl LspServer {
         method: &str,
         params: Value,
     ) -> Result<Vec<Value>, String> {
-        match method {
+        let result = match method {
             "initialized" => Ok(Vec::new()),
             "exit" => {
                 self.exit_requested = true;
@@ -19,47 +19,44 @@ impl LspServer {
             "textDocument/didSave" => self.saved_document(params),
             "workspace/didChangeWatchedFiles" => self.watched_files_changed(params),
             _ => Ok(Vec::new()),
+        };
+        match result {
+            Ok(events) => Ok(events),
+            Err(message) => Ok(vec![super::LspProtocol::notification(
+                "window/logMessage",
+                serde_json::json!({"type":1, "message":format!("{method}: {message}")}),
+            )]),
         }
     }
 
     fn open_document(&mut self, params: Value) -> Result<Vec<Value>, String> {
-        let Some(document) = params.get("textDocument") else {
-            return Ok(Vec::new());
-        };
-        let Some(uri) = document.get("uri").and_then(Value::as_str) else {
-            return Ok(Vec::new());
-        };
-        let content = document
-            .get("text")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string();
-        self.documents.insert(uri.to_string(), content);
+        let uri = required_uri(&params)?;
+        let content = params["textDocument"]["text"]
+            .as_str()
+            .ok_or("missing document text")?;
+        self.documents.insert(uri.to_string(), content.to_string());
         self.publish_diagnostics(uri)
     }
 
     fn change_document(&mut self, params: Value) -> Result<Vec<Value>, String> {
-        let Some(uri) = text_document_uri(&params) else {
-            return Ok(Vec::new());
-        };
-        let Some(text) = params
-            .get("contentChanges")
-            .and_then(Value::as_array)
-            .and_then(|changes| changes.first())
-            .and_then(|change| change.get("text"))
-            .and_then(Value::as_str)
-        else {
-            return Ok(Vec::new());
-        };
+        let uri = required_uri(&params)?;
+        let changes = params["contentChanges"]
+            .as_array()
+            .ok_or("missing content changes")?;
+        let mut updated = None;
+        for change in changes {
+            if change.get("range").is_some() {
+                return Err("full document sync requires complete text".into());
+            }
+            updated = Some(change["text"].as_str().ok_or("missing document text")?);
+        }
+        let text = updated.ok_or("empty content changes")?;
         self.documents.insert(uri.to_string(), text.to_string());
         self.publish_diagnostics(uri)
     }
 
     fn saved_document(&mut self, params: Value) -> Result<Vec<Value>, String> {
-        let Some(uri) = text_document_uri(&params) else {
-            return Ok(Vec::new());
-        };
-
+        let uri = required_uri(&params)?;
         if is_config_file(uri) {
             return self.re_diagnose_all();
         }
@@ -68,16 +65,12 @@ impl LspServer {
     }
 
     fn watched_files_changed(&mut self, params: Value) -> Result<Vec<Value>, String> {
-        let Some(changes) = params.get("changes").and_then(Value::as_array) else {
-            return Ok(Vec::new());
-        };
-
-        let config_changed = changes.iter().any(|change| {
-            change
-                .get("uri")
-                .and_then(Value::as_str)
-                .is_some_and(is_config_file)
-        });
+        let changes = params["changes"].as_array().ok_or("missing file changes")?;
+        let mut config_changed = false;
+        for change in changes {
+            let uri = change["uri"].as_str().ok_or("missing file URI")?;
+            config_changed |= is_config_file(uri);
+        }
         if config_changed {
             return self.re_diagnose_all();
         }
@@ -93,4 +86,10 @@ impl LspServer {
         }
         Ok(notifications)
     }
+}
+
+fn required_uri(params: &Value) -> Result<&str, String> {
+    text_document_uri(params)
+        .filter(|uri| !uri.is_empty())
+        .ok_or_else(|| "missing document URI".to_string())
 }

@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "katana-markdown-linter"
-version = "0.20.4"
+version = "0.20.5"
 description = "Fast Markdown linter and formatter with localized CLI help and version aliases."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,15 +21,17 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Software Development :: Quality Assurance",
   "Topic :: Text Processing :: Markup :: Markdown",
 ]
 
 [project.urls]
-Homepage = "https://github.com/HiroyukiFuruno/katana-markdown-linter"
-Repository = "https://github.com/HiroyukiFuruno/katana-markdown-linter"
-Issues = "https://github.com/HiroyukiFuruno/katana-markdown-linter/issues"
-Changelog = "https://github.com/HiroyukiFuruno/katana-markdown-linter/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/yukiyukiyukihiro/katana-markdown-linter"
+Repository = "https://github.com/yukiyukiyukihiro/katana-markdown-linter"
+Issues = "https://github.com/yukiyukiyukihiro/katana-markdown-linter/issues"
+Changelog = "https://github.com/yukiyukiyukihiro/katana-markdown-linter/blob/master/CHANGELOG.md"
 
 [project.scripts]
 kml = "katana_markdown_linter.cli:main"

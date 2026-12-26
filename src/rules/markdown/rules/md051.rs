@@ -1,55 +1,29 @@
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 mod fragments;
 #[cfg(test)]
 mod tests;
 
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule, OfficialRuleMeta,
-    RuleConfig,
 };
 use fragments::heading_fragments;
 use std::collections::HashSet;
-use std::path::Path;
 
 /// MD051 / link-fragments — Link fragments.
 pub struct LinkFragmentsRule;
 
-impl MarkdownRule for LinkFragmentsRule {
-    fn id(&self) -> &'static str {
-        "MD051"
-    }
+impl ConfiguredRule for LinkFragmentsRule {
+    const ID: &'static str = "MD051";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD051")
-    }
-
-    fn evaluate(&self, file_path: &Path, content: &str) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, None)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
-        let ignore_case = config
-            .and_then(|config| config.properties.get("ignore_case"))
-            .map(|value| value == "true")
-            .unwrap_or(false);
-        let ignored_pattern = config
-            .and_then(|config| config.properties.get("ignored_pattern"))
-            .and_then(|pattern| regex::Regex::new(pattern).ok());
-        self.evaluate_context_with_options(ctx, ignore_case, ignored_pattern.as_ref())
-    }
-
-    fn evaluate_configured(
-        &self,
-        file_path: &Path,
-        content: &str,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, config)
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
+        let ignore_case = settings.read("ignore_case", false)?;
+        let ignored_pattern = settings
+            .raw("ignored_pattern")
+            .filter(|pattern| !pattern.is_empty())
+            .map(regex::Regex::new)
+            .transpose()
+            .map_err(|err| settings.invalid("ignored_pattern", err))?;
+        Ok(self.evaluate_context_with_options(ctx, ignore_case, ignored_pattern.as_ref()))
     }
 }
 

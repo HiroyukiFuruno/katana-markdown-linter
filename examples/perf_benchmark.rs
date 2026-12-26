@@ -20,7 +20,7 @@ const SCHEMA_VERSION: u32 = 2;
 type BenchResult<T> = Result<T, Box<dyn std::error::Error>>;
 
 fn main() -> BenchResult<()> {
-    let args = Args::parse(std::env::args().skip(1));
+    let args = Args::parse(std::env::args().skip(1))?;
     let cases = cases::collect_cases(&args)?;
     let report = Report {
         schema_version: SCHEMA_VERSION,

@@ -54,14 +54,14 @@ impl RemoteConfig {
 }
 
 fn parse_addr() -> Result<SocketAddr, String> {
-    let raw = env::var("KML_MCP_REMOTE_ADDR").unwrap_or_else(|_| DEFAULT_ADDR.to_string());
+    let raw = optional("KML_MCP_REMOTE_ADDR")?.unwrap_or_else(|| DEFAULT_ADDR.to_string());
     raw.parse()
         .map_err(|err| format!("invalid KML_MCP_REMOTE_ADDR `{raw}`: {err}"))
 }
 
 fn parse_endpoint() -> Result<String, String> {
     let endpoint =
-        env::var("KML_MCP_REMOTE_ENDPOINT").unwrap_or_else(|_| DEFAULT_ENDPOINT.to_string());
+        optional("KML_MCP_REMOTE_ENDPOINT")?.unwrap_or_else(|| DEFAULT_ENDPOINT.to_string());
     if endpoint.starts_with('/') {
         Ok(endpoint)
     } else {
@@ -70,13 +70,13 @@ fn parse_endpoint() -> Result<String, String> {
 }
 
 fn parse_auth() -> Result<AuthConfig, String> {
-    match env::var("KML_MCP_REMOTE_TOKEN") {
-        Ok(token) if !token.is_empty() => Ok(AuthConfig::Bearer(token)),
-        Ok(_) => Err("KML_MCP_REMOTE_TOKEN must not be empty".to_string()),
-        Err(_) if parse_bool("KML_MCP_REMOTE_ALLOW_ANONYMOUS_READ", false)? => {
+    match optional("KML_MCP_REMOTE_TOKEN")? {
+        Some(token) if !token.is_empty() => Ok(AuthConfig::Bearer(token)),
+        Some(_) => Err("KML_MCP_REMOTE_TOKEN must not be empty".to_string()),
+        None if parse_bool("KML_MCP_REMOTE_ALLOW_ANONYMOUS_READ", false)? => {
             Ok(AuthConfig::AnonymousTextOnly)
         }
-        Err(_) => Err(
+        None => Err(
             "KML_MCP_REMOTE_TOKEN is required unless KML_MCP_REMOTE_ALLOW_ANONYMOUS_READ=true"
                 .to_string(),
         ),
@@ -84,8 +84,8 @@ fn parse_auth() -> Result<AuthConfig, String> {
 }
 
 fn parse_allowed_hosts() -> Result<Vec<String>, String> {
-    match env::var("KML_MCP_REMOTE_ALLOWED_HOSTS") {
-        Ok(raw) => {
+    match optional("KML_MCP_REMOTE_ALLOWED_HOSTS")? {
+        Some(raw) => {
             let hosts = raw
                 .split(',')
                 .map(str::trim)
@@ -98,7 +98,7 @@ fn parse_allowed_hosts() -> Result<Vec<String>, String> {
                 Ok(hosts)
             }
         }
-        Err(_) => Ok(vec![
+        None => Ok(vec![
             "localhost".to_string(),
             "127.0.0.1".to_string(),
             "::1".to_string(),
@@ -107,33 +107,33 @@ fn parse_allowed_hosts() -> Result<Vec<String>, String> {
 }
 
 fn parse_bool(name: &str, default: bool) -> Result<bool, String> {
-    match env::var(name) {
-        Ok(raw) => match raw.as_str() {
+    match optional(name)? {
+        Some(raw) => match raw.as_str() {
             "1" | "true" | "TRUE" | "yes" | "YES" => Ok(true),
             "0" | "false" | "FALSE" | "no" | "NO" => Ok(false),
             _ => Err(format!("{name} must be true or false")),
         },
-        Err(_) => Ok(default),
+        None => Ok(default),
     }
 }
 
 fn parse_usize(name: &str, default: usize) -> Result<usize, String> {
-    match env::var(name) {
-        Ok(raw) => raw
+    match optional(name)? {
+        Some(raw) => raw
             .parse::<usize>()
             .map_err(|err| format!("invalid {name} `{raw}`: {err}"))
             .and_then(|value| positive_usize(name, value)),
-        Err(_) => Ok(default),
+        None => Ok(default),
     }
 }
 
 fn parse_u64(name: &str, default: u64) -> Result<u64, String> {
-    match env::var(name) {
-        Ok(raw) => raw
+    match optional(name)? {
+        Some(raw) => raw
             .parse::<u64>()
             .map_err(|err| format!("invalid {name} `{raw}`: {err}"))
             .and_then(|value| positive_u64(name, value)),
-        Err(_) => Ok(default),
+        None => Ok(default),
     }
 }
 
@@ -150,5 +150,13 @@ fn positive_u64(name: &str, value: u64) -> Result<u64, String> {
         Err(format!("{name} must be greater than zero"))
     } else {
         Ok(value)
+    }
+}
+
+fn optional(name: &str) -> Result<Option<String>, String> {
+    match env::var(name) {
+        Ok(value) => Ok(Some(value)),
+        Err(env::VarError::NotPresent) => Ok(None),
+        Err(env::VarError::NotUnicode(_)) => Err(format!("{name} must be UTF-8")),
     }
 }

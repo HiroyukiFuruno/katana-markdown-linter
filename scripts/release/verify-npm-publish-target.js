@@ -28,7 +28,7 @@ class NpmPublishTargetVerifier {
   }
 
   viewPackageVersion() {
-    return spawnSync("npm", ["view", this.packageSpec, "version"], {
+    return spawnSync("npm", ["view", this.packageSpec, "version", "--json"], {
       encoding: "utf8"
     });
   }
@@ -39,41 +39,27 @@ class NpmPublishTargetVerifier {
         `npm command failed while checking ${this.packageSpec}: ${viewResult.error.message}`
       );
     }
-    const stdout = (viewResult.stdout || "").trim();
-    const stderr = (viewResult.stderr || "").trim();
-    const combinedOutput = `${stdout}\n${stderr}`;
-
-    if (viewResult.status === 0 && stdout === this.packageJson.version) {
+    const response = JSON.parse(viewResult.stdout);
+    if (viewResult.status === 0 && response === this.packageJson.version) {
       throw new Error(`${this.packageSpec} is already published on npm.`);
     }
-    if (combinedOutput.includes("Unpublished on")) {
-      console.warn(
-        `${this.packageSpec} is not published yet but is reported as Unpublished on npm.`
-      );
-      return;
-    }
-    if (this.isNotFound(viewResult, combinedOutput)) {
-      return;
+    const error = response?.error;
+    if (viewResult.status === 1 && error?.code === "E404") {
+      if (error.summary === `No match found for version ${this.packageJson.version}`) {
+        return;
+      }
+      if (typeof error.summary === "string" && error.summary.startsWith("Unpublished on ")) {
+        console.error(`${this.packageSpec} is not published yet but is reported as Unpublished on npm.`);
+        return;
+      }
     }
     throw new Error(
-      `Could not verify npm publish target for ${this.packageSpec}.\nstdout:\n${stdout}\nstderr:\n${stderr}`
-    );
-  }
-
-  isNotFound(viewResult, combinedOutput) {
-    return (
-      viewResult.status !== 0 &&
-      (combinedOutput.includes("E404") ||
-        combinedOutput.includes("404 Not Found") ||
-        combinedOutput.includes("not found"))
+      `Could not verify npm publish target for ${this.packageSpec}.\n${viewResult.stderr}`
     );
   }
 }
 
-const packageRoot = process.argv[2] || "wrappers/npm";
-try {
-  new NpmPublishTargetVerifier(packageRoot).run();
-} catch (error) {
-  console.error(error.message);
-  process.exit(1);
+module.exports = { NpmPublishTargetVerifier };
+if (require.main === module) {
+  new NpmPublishTargetVerifier(process.argv[2] ?? "wrappers/npm").run();
 }

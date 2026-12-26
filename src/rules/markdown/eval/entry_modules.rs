@@ -44,8 +44,7 @@ use crate::rules::markdown::rules::spaces_in_emphasis::SpacesInEmphasisRule;
 use crate::rules::markdown::rules::style::*;
 use crate::rules::markdown::rules::whitespace::*;
 use crate::rules::markdown::{
-    DocumentContext, HeadingStructureRule, ListIndentRule, MarkdownDiagnostic, MarkdownRule,
-    OfficialRuleMeta,
+    DocumentContext, HeadingStructureRule, ListIndentRule, MarkdownRule, OfficialRuleMeta,
 };
 
 macro_rules! rule_entry {
@@ -60,8 +59,8 @@ macro_rules! rule_entry {
             pub(in crate::rules::markdown::eval) fn evaluate_context(
                 ctx: &DocumentContext<'_>,
                 config: Option<&crate::RuleConfig>,
-            ) -> Vec<MarkdownDiagnostic> {
-                $rule.evaluate_context(ctx, config)
+            ) -> crate::rules::markdown::settings::Evaluation {
+                $rule.try_evaluate_context(ctx, config)
             }
 
             pub(in crate::rules::markdown::eval) const ENTRY: RuleEntry = RuleEntry {

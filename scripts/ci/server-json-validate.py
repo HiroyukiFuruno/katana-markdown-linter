@@ -45,7 +45,7 @@ class ServerJsonValidator:
             self.violations.append("repository must be an object")
             return
         self.require(repository.get("source") == "github", "repository.source must be github")
-        self.require(repository.get("url") == "https://github.com/HiroyukiFuruno/katana-markdown-linter", "repository.url must point to the source repository")
+        self.require(repository.get("url") == "https://github.com/yukiyukiyukihiro/katana-markdown-linter", "repository.url must point to the source repository")
 
     def validate_packages(self, payload: dict[str, object]) -> None:
         packages = payload.get("packages")
@@ -60,7 +60,7 @@ class ServerJsonValidator:
             return
         package = mcpb_packages[0]
         identifier = self.string(package.get("identifier"), "packages[0].identifier")
-        self.require(identifier.startswith("https://github.com/HiroyukiFuruno/katana-markdown-linter/releases/download/"), "mcpb identifier must point to the GitHub Release artifact")
+        self.require(identifier.startswith("https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/"), "mcpb identifier must point to the GitHub Release artifact")
         self.require("mcp" in identifier.lower(), "mcpb identifier must contain mcp")
         self.require(identifier.endswith(".mcpb"), "mcpb identifier must end with .mcpb")
         self.require(package.get("version") == self.expected_version, "mcpb package version must match the release version")

@@ -1,43 +1,16 @@
 use crate::rules::markdown::helpers::RuleHelpers;
-use crate::rules::markdown::{
-    DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule, OfficialRuleMeta,
-};
-use crate::types::RuleConfig;
-use std::path::Path;
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
+use crate::rules::markdown::{DiagnosticSeverity, DocumentContext, MarkdownRule};
 
 /// MD030 / list-marker-space - Spaces after list markers.
 pub struct ListMarkerSpaceRule;
 
-impl MarkdownRule for ListMarkerSpaceRule {
-    fn id(&self) -> &'static str {
-        "MD030"
-    }
+impl ConfiguredRule for ListMarkerSpaceRule {
+    const ID: &'static str = "MD030";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD030")
-    }
-
-    fn evaluate(&self, file_path: &Path, content: &str) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, None)
-    }
-
-    fn evaluate_configured(
-        &self,
-        file_path: &Path,
-        content: &str,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, config)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD030");
+        let spacing = MarkerSpacing::read(settings)?;
         let mut diagnostics = Vec::new();
         for (i, line) in ctx.lines().iter().enumerate() {
             if ctx.is_literal_block_line(i) {
@@ -48,7 +21,7 @@ impl MarkdownRule for ListMarkerSpaceRule {
             if let Some(marker) = list_marker(line) {
                 let mut after = line[marker.spaces_start..].chars();
                 let spaces = after.by_ref().take_while(|c| c.is_whitespace()).count();
-                let target = configured_target_spaces(config, marker.kind, is_multiline(ctx, i));
+                let target = spacing.target(marker.kind, is_multiline(ctx, i));
                 if spaces != target {
                     let fix = marker_spacing_fix(i, marker.spaces_start, spaces, target);
                     RuleHelpers::push_diag_with_fix(
@@ -64,7 +37,7 @@ impl MarkdownRule for ListMarkerSpaceRule {
             }
         }
 
-        diagnostics
+        Ok(diagnostics)
     }
 }
 
@@ -126,21 +99,31 @@ fn list_marker(line: &str) -> Option<ListMarker> {
     None
 }
 
-fn configured_target_spaces(
-    config: Option<&RuleConfig>,
-    kind: MarkerKind,
-    is_multiline: bool,
-) -> usize {
-    let key = match (kind, is_multiline) {
-        (MarkerKind::Ordered, true) => "ol_multi",
-        (MarkerKind::Ordered, false) => "ol_single",
-        (MarkerKind::Unordered, true) => "ul_multi",
-        (MarkerKind::Unordered, false) => "ul_single",
-    };
-    config
-        .and_then(|config| config.properties.get(key))
-        .and_then(|value| value.parse::<usize>().ok())
-        .unwrap_or(1)
+struct MarkerSpacing {
+    ol_multi: usize,
+    ol_single: usize,
+    ul_multi: usize,
+    ul_single: usize,
+}
+
+impl MarkerSpacing {
+    fn read(settings: Settings<'_>) -> Result<Self, crate::Error> {
+        Ok(Self {
+            ol_multi: settings.read("ol_multi", 1)?,
+            ol_single: settings.read("ol_single", 1)?,
+            ul_multi: settings.read("ul_multi", 1)?,
+            ul_single: settings.read("ul_single", 1)?,
+        })
+    }
+
+    fn target(&self, kind: MarkerKind, multiline: bool) -> usize {
+        match (kind, multiline) {
+            (MarkerKind::Ordered, true) => self.ol_multi,
+            (MarkerKind::Ordered, false) => self.ol_single,
+            (MarkerKind::Unordered, true) => self.ul_multi,
+            (MarkerKind::Unordered, false) => self.ul_single,
+        }
+    }
 }
 
 fn is_multiline(ctx: &DocumentContext<'_>, index: usize) -> bool {
@@ -161,6 +144,8 @@ fn is_multiline(ctx: &DocumentContext<'_>, index: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::RuleConfig;
+    use std::path::Path;
 
     #[test]
     fn reports_extra_space_after_list_marker() {

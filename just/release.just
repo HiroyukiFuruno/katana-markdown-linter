@@ -66,7 +66,7 @@ release-test:
     cargo test --all-features --locked
 
 # Verify VERSION follows the published release line
-release-target-check:
+release-target-check: file-length-gate
     scripts/release/verify-version.sh "{{VERSION}}"
     python3 scripts/release/verify-release-target.py --target-version "{{VERSION}}" --repo "{{RELEASE_REPO}}"
 
@@ -131,7 +131,7 @@ release-tag:
     git push origin "refs/tags/{{TAG}}"
     scripts/release/verify-tag-verified.sh "{{TAG}}" "{{RELEASE_REPO}}"
 
-# Run partial publish simulation tests
+# Verify the cause of each rejected partial publication
 release-partial-publish-test:
     scripts/release/test-partial-publish.sh "{{VERSION_BARE}}"
 

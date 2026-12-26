@@ -2,7 +2,9 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+#[path = "support/workspace.rs"]
+mod workspace;
+use workspace::TestDir;
 
 #[test]
 fn explicit_ignored_directory_can_be_included_for_fixing() {
@@ -65,7 +67,7 @@ fn read_file(path: &Path) -> String {
 }
 
 struct IgnoredWorkspace {
-    root: PathBuf,
+    root: TestDir,
     ignored_dir: PathBuf,
     ignored_file: PathBuf,
     docs_file: PathBuf,
@@ -74,21 +76,15 @@ struct IgnoredWorkspace {
 
 impl IgnoredWorkspace {
     fn new() -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "katana-markdown-linter-ignored-dir-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .expect("time should be available")
-                .as_nanos()
-        ));
-        let ignored_dir = root.join(".agents");
+        let root = TestDir::new("ignored-dir");
+        let ignored_dir = root.path().join(".agents");
         let ignored_file = ignored_dir.join("bad.md");
-        let docs_file = root.join("docs").join("bad.md");
-        let config = root.join(".markdownlint.json");
+        let docs_file = root.path().join("docs").join("bad.md");
+        let config = root.path().join(".markdownlint.json");
         create_bad_markdown(&ignored_file);
         create_bad_markdown(&docs_file);
-        fs::write(root.join(".gitignore"), ".agents/\n").expect("gitignore should be written");
+        fs::write(root.path().join(".gitignore"), ".agents/\n")
+            .expect("gitignore should be written");
         fs::write(&config, "{ \"default\": false, \"MD018\": true }\n")
             .expect("config should be written");
         Self {
@@ -101,7 +97,7 @@ impl IgnoredWorkspace {
     }
 
     fn root_text(&self) -> String {
-        self.root.display().to_string()
+        self.root.path().display().to_string()
     }
 
     fn ignored_dir_text(&self) -> String {
@@ -114,12 +110,6 @@ impl IgnoredWorkspace {
 
     fn config_text(&self) -> String {
         self.config.display().to_string()
-    }
-}
-
-impl Drop for IgnoredWorkspace {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }
 

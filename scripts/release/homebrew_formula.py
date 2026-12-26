@@ -84,7 +84,7 @@ class HomebrewFormulaTool:
         lines = [
             f"class {self.class_name} < Formula",
             "  desc \"Markdownlint-compatible Markdown linter library and CLI\"",
-            "  homepage \"https://github.com/HiroyukiFuruno/katana-markdown-linter\"",
+            "  homepage \"https://github.com/yukiyukiyukihiro/katana-markdown-linter\"",
             f"  version \"{self.version_bare}\"",
             "  license \"MIT\"",
             "",
@@ -158,7 +158,7 @@ def main() -> None:
     parser.add_argument("command", choices=("generate", "check"))
     parser.add_argument("--version", required=True)
     parser.add_argument("--formula-name", default="kml")
-    parser.add_argument("--repo", default="HiroyukiFuruno/katana-markdown-linter")
+    parser.add_argument("--repo", default="yukiyukiyukihiro/katana-markdown-linter")
     parser.add_argument("--dist-dir", default="target/binary")
     parser.add_argument("--output", default="target/homebrew/kml.rb")
     args = parser.parse_args()

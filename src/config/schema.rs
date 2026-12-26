@@ -124,14 +124,15 @@ fn insert_type_schema(schema: &mut Map<String, Value>, property: &RuleProperty) 
             schema.insert("type".into(), json!("boolean"));
         }
         RulePropertyType::Number => {
-            schema.insert("type".into(), json!("number"));
+            schema.insert("type".into(), json!("integer"));
+            schema.insert("minimum".into(), json!(0));
         }
         RulePropertyType::NumberOrNumberArray => {
             schema.insert(
                 "anyOf".into(),
                 json!([
-                    { "type": "number" },
-                    { "type": "array", "items": { "type": "number" } }
+                    { "type": "integer", "minimum": 0 },
+                    { "type": "array", "items": { "type": "integer", "minimum": 0 } }
                 ]),
             );
         }
@@ -158,55 +159,13 @@ fn insert_string_array_schema(schema: &mut Map<String, Value>, property: &RulePr
 
 fn default_value(property: &RuleProperty) -> Value {
     match property.prop_type {
-        RulePropertyType::Boolean => Value::Bool(property.default_value == "true"),
-        RulePropertyType::Number | RulePropertyType::NumberOrNumberArray => property
-            .default_value
-            .parse::<i64>()
-            .map(|value| json!(value))
-            .unwrap_or(Value::Null),
         RulePropertyType::String | RulePropertyType::Enum(_) => {
             Value::String(property.default_value.to_string())
         }
-        RulePropertyType::StringArray => {
-            serde_json::from_str(property.default_value).unwrap_or_else(|_| json!([]))
-        }
+        _ => serde_json::from_str(property.default_value)
+            .expect("generated rule metadata must contain a JSON default"),
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn schema_contains_rule_property_metadata() {
-        let schema = ConfigSchema::markdownlint_config_schema();
-        let metadata = crate::rules::markdown::catalog::get_official_meta("MD043")
-            .expect("MD043 metadata should be generated");
-        let headings = metadata
-            .properties
-            .iter()
-            .find(|property| property.key == "headings")
-            .expect("MD043 headings metadata should be generated");
-        assert_eq!(headings.prop_type, RulePropertyType::StringArray);
-        assert_eq!(headings.default_value, "null");
-
-        assert_eq!(schema["properties"]["default"]["type"], "boolean");
-        assert_eq!(
-            schema["properties"]["MD043"]["anyOf"][1]["properties"]["headings"]["type"],
-            json!(["array", "null"])
-        );
-        assert!(
-            schema["properties"]["MD043"]["anyOf"][1]["properties"]["headings"]["default"]
-                .is_null()
-        );
-        assert_eq!(
-            schema["properties"]["MD007"]["anyOf"][1]["properties"]["indent"]["default"],
-            2
-        );
-        assert_eq!(
-            schema["properties"]["MD033"]["anyOf"][1]["properties"]["allowed_elements"]["items"]
-                ["type"],
-            "string"
-        );
-    }
-}
+mod tests;

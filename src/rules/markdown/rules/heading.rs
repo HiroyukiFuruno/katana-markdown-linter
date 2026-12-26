@@ -1,3 +1,4 @@
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 mod spacing;
 use crate::rules::markdown::helpers::RuleHelpers;
 use crate::rules::markdown::{
@@ -13,27 +14,16 @@ use std::path::Path;
 /// MD022 / blanks-around-headings — Headings should be surrounded by blank lines.
 pub struct BlanksAroundHeadingsRule;
 
-impl MarkdownRule for BlanksAroundHeadingsRule {
-    fn id(&self) -> &'static str {
-        "MD022"
-    }
+impl ConfiguredRule for BlanksAroundHeadingsRule {
+    const ID: &'static str = "MD022";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD022")
-    }
-
-    fn evaluate(&self, file_path: &Path, content: &str) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, None)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD022");
-        spacing::check_headings(ctx, config, &meta)
+        Ok(spacing::check_headings(
+            ctx,
+            settings.read("include_front_matter", false)?,
+            &meta,
+        ))
     }
 }
 

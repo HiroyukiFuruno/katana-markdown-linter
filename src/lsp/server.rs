@@ -43,10 +43,19 @@ impl LspServer {
     }
 
     fn handle_message(&mut self, message: Value) -> Result<Vec<Value>, String> {
-        let method = message
-            .get("method")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
+        let Some(method) = message.get("method").and_then(Value::as_str) else {
+            if message.get("id").is_some()
+                && (message.get("result").is_some() || message.get("error").is_some())
+            {
+                return Ok(Vec::new());
+            }
+            const INVALID_REQUEST: i32 = -32600;
+            return Ok(vec![LspProtocol::error_response(
+                message["id"].clone(),
+                INVALID_REQUEST,
+                "missing JSON-RPC method",
+            )]);
+        };
         let id = message.get("id").cloned();
         let params = message.get("params").cloned().unwrap_or(Value::Null);
 

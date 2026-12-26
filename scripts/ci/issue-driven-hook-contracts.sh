@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+REPO_ROOT="$(git rev-parse --show-toplevel)"
 if [[ -z "${REPO_ROOT}" ]]; then
   echo "Could not determine repository root." >&2
   exit 1
@@ -17,10 +17,7 @@ fi
 WORK_REPO="$(mktemp -d)"
 trap 'rm -rf -- "${WORK_REPO:?}"' EXIT
 
-DEFAULT_BRANCH="$(git -C "${REPO_ROOT}" symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's#refs/remotes/origin/##' || true)"
-if [[ -z "${DEFAULT_BRANCH}" ]]; then
-  DEFAULT_BRANCH="master"
-fi
+DEFAULT_BRANCH="master"
 
 run_case() {
   local name expected_status branch subject files evidence_file

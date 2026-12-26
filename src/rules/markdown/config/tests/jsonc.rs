@@ -71,3 +71,43 @@ fn create_default_file_loads_existing_config() {
 
     let _ = fs::remove_file(&path);
 }
+
+#[test]
+fn comments_must_close_and_cannot_merge_tokens() {
+    for raw in [
+        r#"{} /*"#,
+        r#"{"default":tr/**/ue}"#,
+        r#"{"indent":1/**/2}"#,
+    ] {
+        assert!(
+            super::super::jsonc::parse_config_text(raw).is_err(),
+            "{raw}"
+        );
+    }
+}
+
+#[test]
+fn only_optional_missing_config_uses_defaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("config.json");
+    assert_eq!(
+        MarkdownLintConfig::load(&path).unwrap(),
+        MarkdownLintConfig::default()
+    );
+    assert!(MarkdownLintConfig::load_required(&path).is_err());
+    fs::write(&path, b"{").unwrap();
+    assert!(MarkdownLintConfig::create_default_file(&path).is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"{");
+    assert!(MarkdownLintConfig::load(dir.path()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_dangling_config_is_not_an_absent_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join(".markdownlint.json");
+    std::os::unix::fs::symlink("missing", &path).unwrap();
+    fs::write(dir.path().join(".markdownlint.jsonc"), "{}").unwrap();
+    assert!(MarkdownLintConfig::load(&path).is_err());
+    assert!(crate::ConfigLoader::load_effective_config(&dir.path().join("doc.md"), None).is_err());
+}

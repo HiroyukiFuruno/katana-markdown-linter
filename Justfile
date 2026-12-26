@@ -19,7 +19,7 @@ VERSION_BARE := replace(VERSION, "v", "")
 TAG := "v" + VERSION_BARE
 BAD_VERSION := env_var_or_default("BAD_VERSION", "")
 REPLACEMENT_VERSION := env_var_or_default("REPLACEMENT_VERSION", "")
-RELEASE_REPO := env_var_or_default("RELEASE_REPO", "HiroyukiFuruno/katana-markdown-linter")
+RELEASE_REPO := env_var_or_default("RELEASE_REPO", "yukiyukiyukihiro/katana-markdown-linter")
 RELEASE_TAGGER_NAME := env_var_or_default("RELEASE_TAGGER_NAME", "HiroyukiFuruno")
 RELEASE_TAGGER_EMAIL := env_var_or_default("RELEASE_TAGGER_EMAIL", "hfuruno0114@gmail.com")
 

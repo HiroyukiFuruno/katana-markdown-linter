@@ -34,11 +34,13 @@ pub(super) fn run_check_like(
             return finish_report(&mut report, fix_mode, cli, locale);
         }
     };
-    let policy = if fix_mode {
-        resolve_unsafe_fix_policy(cli, &files, locale)?
-    } else {
-        UnsafeFixPolicy::default()
-    };
+    report
+        .errors
+        .extend(collect_config_validation_errors(&files, &mut session));
+    if has_blocking_errors(&report, cli.ignore_config_errors) {
+        return finish_report(&mut report, fix_mode, cli, locale);
+    }
+    let policy = resolve_unsafe_fix_policy(fix_mode, cli, &files, locale, &mut session)?;
     if policy.declined {
         report.summary.unsafe_fix_status = Some("confirmation_declined".to_string());
         output_report(&report, fix_mode, cli, locale)?;
@@ -56,15 +58,10 @@ fn process_files(
     session: &mut ConfigSession,
     policy: &UnsafeFixPolicy,
 ) {
-    report
-        .errors
-        .extend(collect_config_validation_errors(&files, session));
-    if report.errors.is_empty() || cli.ignore_config_errors {
-        for path in files {
-            match check_file(&path, fix_mode, cli, session, policy) {
-                Ok(file) => report.files.push(file),
-                Err(error) => report.errors.push(error),
-            }
+    for path in files {
+        match check_file(&path, fix_mode, cli, session, policy) {
+            Ok(file) => report.files.push(file),
+            Err(error) => report.errors.push(error),
         }
     }
 }

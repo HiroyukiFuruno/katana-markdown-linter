@@ -3,6 +3,7 @@ use super::types::MarkdownLintConfig;
 use crate::Error;
 use serde_json::{Map, Value};
 use std::fs;
+use std::io::{ErrorKind, Write};
 use std::path::Path;
 
 impl MarkdownLintConfig {
@@ -11,23 +12,36 @@ impl MarkdownLintConfig {
     }
 
     pub fn load(path: &Path) -> Result<Self, Error> {
-        if !path.exists() {
-            return Ok(Self::default());
+        match fs::read_to_string(path) {
+            Ok(raw) => Self::from_text(&raw),
+            Err(err) if err.kind() == ErrorKind::NotFound && absent(path)? => Ok(Self::default()),
+            Err(err) => Err(read_error(path, err)),
         }
+    }
 
-        let raw = fs::read_to_string(path)
-            .map_err(|err| Error::new(format!("failed to read config: {err}")))?;
-        let parsed = parse_config_text(&raw)?;
-        Ok(Self { raw: parsed })
+    /// Read an explicit or previously discovered file, including any I/O error.
+    pub fn load_required(path: &Path) -> Result<Self, Error> {
+        let raw = fs::read_to_string(path).map_err(|err| read_error(path, err))?;
+        Self::from_text(&raw)
+    }
+
+    fn from_text(raw: &str) -> Result<Self, Error> {
+        Ok(Self {
+            raw: parse_config_text(raw)?,
+        })
     }
 
     pub fn create_default_file(path: &Path) -> Result<Self, Error> {
-        if path.exists() {
-            return Self::load(path);
-        }
-
+        let mut file = match fs::File::create_new(path) {
+            Ok(file) => file,
+            Err(err) if err.kind() == ErrorKind::AlreadyExists => return Self::load_required(path),
+            Err(err) => return Err(Error::new(format!("failed to create config: {err}"))),
+        };
         let config = Self::default();
-        config.save(path)?;
+        serde_json::to_writer_pretty(&mut file, &config.raw)
+            .map_err(|err| Error::new(format!("failed to write config: {err}")))?;
+        file.flush()
+            .map_err(|err| Error::new(format!("failed to flush config: {err}")))?;
         Ok(config)
     }
 
@@ -68,5 +82,20 @@ impl MarkdownLintConfig {
 fn ensure_rule_object(obj: &mut Map<String, Value>, rule_id: &str) {
     if !obj.contains_key(rule_id) || !obj[rule_id].is_object() {
         obj.insert(rule_id.to_string(), Value::Object(Map::new()));
+    }
+}
+
+fn read_error(path: &Path, error: std::io::Error) -> Error {
+    Error::new(format!(
+        "failed to read config: {}: {error}",
+        path.display()
+    ))
+}
+
+fn absent(path: &Path) -> Result<bool, Error> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(false),
+        Err(err) if err.kind() == ErrorKind::NotFound => Ok(true),
+        Err(err) => Err(read_error(path, err)),
     }
 }

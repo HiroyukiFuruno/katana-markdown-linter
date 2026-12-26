@@ -1,11 +1,11 @@
 [package]
 name = "katana-markdown-linter"
-version = "0.20.4"
+version = "0.20.5"
 
 edition = "2021"
 license = "MIT"
 description = "markdownlint-compatible Markdown linter library"
-repository = "https://github.com/HiroyukiFuruno/katana-markdown-linter"
+repository = "https://github.com/yukiyukiyukihiro/katana-markdown-linter"
 readme = "README.md"
 keywords = ["markdown", "lint", "markdownlint", "kml"]
 categories = ["development-tools", "command-line-utilities", "text-processing"]
@@ -63,7 +63,7 @@ axum = { version = "0.8", optional = true, default-features = false, features = 
 glob = "0.3"
 ignore = "0.4"
 regex = "1"
-rmcp = { version = "3.16.0", optional = true, default-features = false, features = ["macros", "server", "transport-io"] }
+rmcp = { version = "3.17.0", optional = true, default-features = false, features = ["macros", "server", "transport-io"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 percent-encoding = "2.3"
@@ -73,4 +73,5 @@ unicode-width = "0.2"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 
 [dev-dependencies]
-katana-ast-lint = "0.6.0"
+katana-ast-lint = "0.7.0"
+tempfile = "3.27.0"
