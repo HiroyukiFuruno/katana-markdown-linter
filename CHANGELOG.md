@@ -4,6 +4,7 @@
 
 - Use katana-ast-lint 0.7.0 for the test and production code. Enforce the 200-line file limit and report discarded errors.
 - Update rmcp, Tokio, editor dependencies and CI actions. Use Node.js 26 for JavaScript tooling.
+- Honor MD022 blank line counts per heading level and accept `-1` for unrestricted spacing.
 - Report malformed settings and invalid LSP requests. Preserve open documents on invalid updates and validate configuration before writing fixes.
 - Fail quality and publication checks on invalid reports, unavailable registries or inconsistent wrapper versions.
 

@@ -19,11 +19,7 @@ impl ConfiguredRule for BlanksAroundHeadingsRule {
 
     fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD022");
-        Ok(spacing::check_headings(
-            ctx,
-            settings.read("include_front_matter", false)?,
-            &meta,
-        ))
+        spacing::check_headings(ctx, &settings, &meta)
     }
 }
 

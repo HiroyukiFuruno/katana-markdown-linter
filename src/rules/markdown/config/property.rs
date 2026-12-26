@@ -20,11 +20,7 @@ pub(super) fn validate_property_value(
             expected_type(valid_count(value), "non-negative integer", value)
         }
         RulePropertyType::NumberOrNumberArray => expected_type(
-            valid_count(value)
-                || value
-                    .as_array()
-                    .map(|items| items.iter().all(valid_count))
-                    .unwrap_or(false),
+            super::LineCounts::parse(property.key, value).is_some(),
             "number or number array",
             value,
         ),

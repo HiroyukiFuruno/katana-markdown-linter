@@ -462,12 +462,12 @@
             "lines_above": {
               "anyOf": [
                 {
-                  "minimum": 0,
+                  "minimum": -1,
                   "type": "integer"
                 },
                 {
                   "items": {
-                    "minimum": 0,
+                    "minimum": -1,
                     "type": "integer"
                   },
                   "type": "array"
@@ -479,12 +479,12 @@
             "lines_below": {
               "anyOf": [
                 {
-                  "minimum": 0,
+                  "minimum": -1,
                   "type": "integer"
                 },
                 {
                   "items": {
-                    "minimum": 0,
+                    "minimum": -1,
                     "type": "integer"
                   },
                   "type": "array"
@@ -1587,12 +1587,12 @@
             "lines_above": {
               "anyOf": [
                 {
-                  "minimum": 0,
+                  "minimum": -1,
                   "type": "integer"
                 },
                 {
                   "items": {
-                    "minimum": 0,
+                    "minimum": -1,
                     "type": "integer"
                   },
                   "type": "array"
@@ -1604,12 +1604,12 @@
             "lines_below": {
               "anyOf": [
                 {
-                  "minimum": 0,
+                  "minimum": -1,
                   "type": "integer"
                 },
                 {
                   "items": {
-                    "minimum": 0,
+                    "minimum": -1,
                     "type": "integer"
                   },
                   "type": "array"

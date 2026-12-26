@@ -1,4 +1,4 @@
-use crate::rules::markdown::config::ENABLED_RULE_PROPERTY;
+use crate::rules::markdown::config::{LineCounts, ENABLED_RULE_PROPERTY};
 use crate::rules::markdown::{
     MarkdownLintConfig, MarkdownLinterOps, OfficialRuleMeta, RuleProperty, RulePropertyType,
 };
@@ -128,11 +128,12 @@ fn insert_type_schema(schema: &mut Map<String, Value>, property: &RuleProperty) 
             schema.insert("minimum".into(), json!(0));
         }
         RulePropertyType::NumberOrNumberArray => {
+            let minimum = LineCounts::minimum(property.key);
             schema.insert(
                 "anyOf".into(),
                 json!([
-                    { "type": "integer", "minimum": 0 },
-                    { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+                    { "type": "integer", "minimum": minimum },
+                    { "type": "array", "items": { "type": "integer", "minimum": minimum } }
                 ]),
             );
         }

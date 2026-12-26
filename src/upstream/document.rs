@@ -1,3 +1,4 @@
+mod catalog;
 mod common;
 mod docs;
 mod examples;
