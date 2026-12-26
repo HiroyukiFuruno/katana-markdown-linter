@@ -74,7 +74,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--source", default=Path("server.json"), type=Path)
     parser.add_argument(
         "--repository",
-        default="HiroyukiFuruno/katana-markdown-linter",
+        default="yukiyukiyukihiro/katana-markdown-linter",
         help="GitHub owner/repository used for the release artifact URL.",
     )
     parser.add_argument("--github-output", type=Path, default=None)

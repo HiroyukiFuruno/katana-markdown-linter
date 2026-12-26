@@ -1,21 +1,23 @@
 use super::super::common::UnsafeFixPolicy;
 use crate::cli::args::Cli;
 use crate::cli::reporter::plural;
-use crate::config::ConfigLoader;
+use crate::config::ConfigSession;
 use crate::i18n::Locale;
 use crate::{FixSafety, MarkdownLinter};
 use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
 
 pub(super) fn resolve_unsafe_fix_policy(
+    fix_mode: bool,
     cli: &Cli,
     files: &[PathBuf],
     locale: Locale,
+    session: &mut ConfigSession,
 ) -> Result<UnsafeFixPolicy, String> {
-    if !cli.unsafe_fixes {
+    if !fix_mode || !cli.unsafe_fixes {
         return Ok(UnsafeFixPolicy::default());
     }
-    let candidates = collect_unsafe_fix_candidates(files, cli)?;
+    let candidates = collect_unsafe_fix_candidates(files, session)?;
     if candidates.is_empty() {
         return Ok(UnsafeFixPolicy {
             include_unsafe: false,
@@ -65,24 +67,17 @@ struct UnsafeFixCandidateSummary {
 
 fn collect_unsafe_fix_candidates(
     files: &[PathBuf],
-    cli: &Cli,
+    session: &mut ConfigSession,
 ) -> Result<Vec<UnsafeFixCandidateSummary>, String> {
     let mut summaries = Vec::new();
     for path in files {
-        let content = match std::fs::read_to_string(path) {
-            Ok(content) => content,
-            Err(_) => continue,
-        };
-        let config = match ConfigLoader::load_effective_config(path, cli.config.as_deref()) {
-            Ok(config) => config,
-            Err(_) => continue,
-        };
-        if !config.validate_cached_rules().is_empty() {
-            continue;
-        }
-        let options = config.to_lint_options();
-        let diagnostics = MarkdownLinter::lint_for_path(path, &content, &options)
-            .map_err(|err| err.to_string())?;
+        let content =
+            std::fs::read_to_string(path).map_err(|err| format!("{}: {err}", path.display()))?;
+        let config = session
+            .load_for_path(path)
+            .map_err(|err| format!("{}: {err}", path.display()))?;
+        let diagnostics = MarkdownLinter::lint_for_path(path, &content, &config.lint_options)
+            .map_err(|err| format!("{}: {err}", path.display()))?;
         summaries.extend(summarize_unsafe_diagnostics(path, diagnostics));
     }
     Ok(summaries)

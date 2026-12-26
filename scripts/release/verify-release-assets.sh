@@ -9,6 +9,11 @@ verify_github_release() {
   release_prerelease="$(gh release view "${TAG}" --repo "${REPO}" --json isPrerelease --jq '.isPrerelease')"
   release_url="$(gh release view "${TAG}" --repo "${REPO}" --json url --jq '.url')"
 
+  validate_release_metadata
+  asset_names="$(gh release view "${TAG}" --repo "${REPO}" --json assets --jq '.assets[].name')"
+}
+
+validate_release_metadata() {
   assert_equal "GitHub Release tag" "${TAG}" "${release_tag}"
   assert_equal "GitHub Release title" "${TAG}" "${release_title}"
   assert_equal "GitHub Release draft state" "false" "${release_draft}"
@@ -20,8 +25,10 @@ verify_github_release() {
     echo "local:   ${local_target}" >&2
     exit 1
   fi
-
-  asset_names="$(gh release view "${TAG}" --repo "${REPO}" --json assets --jq '.assets[].name')"
+  if [[ -z "${release_url}" ]]; then
+    echo "GitHub Release URL missing" >&2
+    exit 1
+  fi
 }
 
 verify_binary_assets() {

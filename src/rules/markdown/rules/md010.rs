@@ -1,33 +1,18 @@
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 use crate::rules::markdown::{
     DiagnosticRange, DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule,
-    OfficialRuleMeta, RuleConfig,
+    OfficialRuleMeta,
 };
-use std::path::Path;
 
 /// MD010 / no-hard-tabs — Hard tabs.
 pub struct NoHardTabsRule;
 
-impl MarkdownRule for NoHardTabsRule {
-    fn id(&self) -> &'static str {
-        "MD010"
-    }
+impl ConfiguredRule for NoHardTabsRule {
+    const ID: &'static str = "MD010";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD010")
-    }
-
-    fn evaluate(&self, file_path: &Path, content: &str) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, None)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD010");
-        let options = NoHardTabsOptions::from_config(config);
+        let options = NoHardTabsOptions::from_config(settings)?;
         let mut diagnostics = Vec::new();
         for (i, line) in ctx.lines().iter().enumerate() {
             if ctx.is_code_line(i) && !options.code_blocks {
@@ -52,7 +37,7 @@ impl MarkdownRule for NoHardTabsRule {
                 ));
             }
         }
-        diagnostics
+        Ok(diagnostics)
     }
 }
 
@@ -91,17 +76,11 @@ struct NoHardTabsOptions {
 }
 
 impl NoHardTabsOptions {
-    fn from_config(config: Option<&RuleConfig>) -> Self {
-        Self {
-            code_blocks: config
-                .and_then(|config| config.properties.get("code_blocks"))
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(true),
-            spaces_per_tab: config
-                .and_then(|config| config.properties.get("spaces_per_tab"))
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(1),
-        }
+    fn from_config(settings: Settings<'_>) -> Result<Self, crate::Error> {
+        Ok(Self {
+            code_blocks: settings.read("code_blocks", true)?,
+            spaces_per_tab: settings.read("spaces_per_tab", 1)?,
+        })
     }
 }
 
@@ -112,6 +91,8 @@ fn hard_tab_columns(line: &str) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::RuleConfig;
+    use std::path::Path;
 
     #[test]
     fn fixes_hard_tabs_with_spaces() {

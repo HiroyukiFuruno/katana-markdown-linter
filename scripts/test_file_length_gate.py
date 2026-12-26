@@ -41,6 +41,23 @@ class FileLengthGateTests(unittest.TestCase):
             self.assertEqual(candidate.returncode, 1, candidate.stdout + candidate.stderr)
             self.assertIn("two words.py: File exceeds 200-line limit (current: 201)", candidate.stdout)
 
+    def test_all_includes_extensionless_script_and_untracked_tests(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "scripts").mkdir()
+            tracked = root / "scripts" / "openspec"
+            tracked.write_text("#!/bin/sh\n" + "true\n" * 200)
+            subprocess.run(["git", "add", "."], cwd=root, check=True)
+            (root / "test.mts").write_text("void 0;\n" * 201)
+            result = subprocess.run(
+                [sys.executable, str(Path(gate["__file__"]).resolve()), "--all"],
+                cwd=root, text=True, capture_output=True,
+            )
+            self.assertEqual(result.returncode, 1, result.stderr)
+            for name in ["openspec", "test.mts"]:
+                self.assertIn(f"{name}: File exceeds 200-line limit", result.stdout)
+
     def test_exactly_200_lines_passes(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "at_limit.py"

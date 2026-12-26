@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import sys
 import tomllib
@@ -39,6 +40,15 @@ class VersionSyncVerifier:
         return violations
 
     def _version_checks(self) -> list[VersionCheck]:
+        python_init = Path("wrappers/python/src/katana_markdown_linter/__init__.py")
+        declarations = ast.parse((self.root / python_init).read_text(encoding="utf-8"))
+        versions = [
+            ast.literal_eval(node.value)
+            for node in declarations.body if isinstance(node, ast.Assign)
+            if any(isinstance(target, ast.Name) and target.id == "__version__" for target in node.targets)
+        ]
+        if len(versions) != 1:
+            raise ValueError("Python wrapper must declare one version")
         cargo_lock = self._read_toml(Path("Cargo.lock"))
         mcpb_manifest = self._read_json(Path("mcpb/manifest.json"))
         server_json = self._read_json(Path("server.json"))
@@ -54,6 +64,7 @@ class VersionSyncVerifier:
         zed_lock_package = self._cargo_lock_package(zed_lock, "katana-markdown-linter-zed")
 
         return [
+            VersionCheck(python_init, "__version__", versions[0], self.expected_version),
             VersionCheck(Path("Cargo.toml"), "package.version", self.cargo_version, self.expected_version),
             VersionCheck(Path("Cargo.lock"), "katana-markdown-linter.version", workspace_lock["version"], self.expected_version),
             VersionCheck(Path("mcpb/manifest.json"), "version", mcpb_manifest["version"], self.expected_version),
@@ -73,7 +84,7 @@ class VersionSyncVerifier:
         server_json = self._read_json(Path("server.json"))
         package = self._mcpb_package(server_json)
         expected = (
-            "https://github.com/HiroyukiFuruno/katana-markdown-linter/releases/download/"
+            "https://github.com/yukiyukiyukihiro/katana-markdown-linter/releases/download/"
             f"v{self.expected_version}/katana-markdown-linter-{self.expected_version}.mcpb"
         )
         if package["identifier"] == expected:

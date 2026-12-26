@@ -15,7 +15,7 @@ def verify_zed_extension(extension_path):
     with open(extension_toml_path, 'rb') as extension_toml:
         try:
             config = tomllib.load(extension_toml)
-        except Exception as error:
+        except tomllib.TOMLDecodeError as error:
             print(f"Failed to parse extension.toml: {error}")
             sys.exit(1)
 

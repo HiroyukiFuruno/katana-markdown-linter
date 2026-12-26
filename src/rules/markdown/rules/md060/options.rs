@@ -1,4 +1,4 @@
-use crate::types::RuleConfig;
+use crate::rules::markdown::settings::Settings;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum TableStyle {
@@ -19,22 +19,17 @@ pub(super) struct TableStyleOptions {
 }
 
 impl TableStyleOptions {
-    pub(super) fn from_config(config: Option<&RuleConfig>) -> Self {
-        let style = config
-            .and_then(|config| config.properties.get("style"))
-            .map(|style| match style.as_str() {
-                "aligned" => ConfiguredStyle::Style(TableStyle::Aligned),
-                "compact" => ConfiguredStyle::Style(TableStyle::Compact),
-                "tight" => ConfiguredStyle::Style(TableStyle::Tight),
-                _ => ConfiguredStyle::Any,
-            })
-            .unwrap_or(ConfiguredStyle::Any);
-        let aligned_delimiter = config
-            .and_then(|config| config.properties.get("aligned_delimiter"))
-            .is_some_and(|value| value == "true");
-        Self {
+    pub(super) fn from_config(settings: Settings<'_>) -> Result<Self, crate::Error> {
+        let style = match settings.raw("style") {
+            Some("aligned") => ConfiguredStyle::Style(TableStyle::Aligned),
+            Some("compact") => ConfiguredStyle::Style(TableStyle::Compact),
+            Some("tight") => ConfiguredStyle::Style(TableStyle::Tight),
+            None | Some("any") => ConfiguredStyle::Any,
+            Some(value) => return Err(settings.invalid("style", value)),
+        };
+        Ok(Self {
             style,
-            aligned_delimiter,
-        }
+            aligned_delimiter: settings.read("aligned_delimiter", false)?,
+        })
     }
 }

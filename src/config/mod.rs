@@ -36,7 +36,7 @@ impl ConfigLoader {
         explicit: Option<&Path>,
     ) -> Result<Option<PathBuf>, String> {
         if let Some(explicit) = explicit {
-            if !explicit.exists() {
+            if !config_present(explicit)? {
                 return Err(format!("config file not found: {}", explicit.display()));
             }
             return Ok(Some(explicit.to_path_buf()));
@@ -44,13 +44,11 @@ impl ConfigLoader {
 
         let mut current = path.parent();
         while let Some(dir) = current {
-            let json = dir.join(".markdownlint.json");
-            if json.exists() {
-                return Ok(Some(json));
-            }
-            let jsonc = dir.join(".markdownlint.jsonc");
-            if jsonc.exists() {
-                return Ok(Some(jsonc));
+            for name in [".markdownlint.json", ".markdownlint.jsonc"] {
+                let candidate = dir.join(name);
+                if config_present(&candidate)? {
+                    return Ok(Some(candidate));
+                }
             }
             current = dir.parent();
         }
@@ -62,7 +60,7 @@ impl ConfigLoader {
     ) -> Result<MarkdownLintConfig, String> {
         source.map_or_else(
             || Ok(MarkdownLintConfig::default()),
-            |path| MarkdownLintConfig::load(path).map_err(|err| err.to_string()),
+            |path| MarkdownLintConfig::load_required(path).map_err(|err| err.to_string()),
         )
     }
 
@@ -71,5 +69,13 @@ impl ConfigLoader {
         explicit: Option<&Path>,
     ) -> Result<Vec<crate::ConfigError>, String> {
         Ok(Self::load_effective_config(path, explicit)?.validate_against_schema())
+    }
+}
+
+fn config_present(path: &Path) -> Result<bool, String> {
+    match std::fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(err) => Err(format!("cannot inspect config {}: {err}", path.display())),
     }
 }

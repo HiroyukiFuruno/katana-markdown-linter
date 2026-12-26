@@ -1,3 +1,5 @@
+#[path = "support/sources.rs"]
+mod sources;
 use std::fs;
 use std::path::Path;
 
@@ -31,27 +33,17 @@ fn code_policy_is_shared() {
 
 #[test]
 fn markdown_backend_is_confined_to_the_source_adapter() {
-    fn inspect(path: &Path) {
-        for entry in fs::read_dir(path).expect("source directory should exist") {
-            let path = entry.expect("source entry should exist").path();
-            if path.is_dir() {
-                inspect(&path);
-            } else if path.extension().is_some_and(|extension| extension == "rs") {
-                let source = fs::read_to_string(&path).expect("source should be readable");
-                if source.contains("pulldown_cmark::") {
-                    let backend_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-                        .join("src/rules/markdown/document/syntax");
-                    assert!(
-                        path == backend_root.with_extension("rs")
-                            || path.starts_with(&backend_root),
-                        "{} bypasses shared adapter",
-                        path.display()
-                    );
-                }
-            }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let backend_root = root.join("rules/markdown/document/syntax");
+    sources::inspect_rust(&root, &mut |path, source| {
+        if source.contains("pulldown_cmark::") {
+            assert!(
+                path == backend_root.with_extension("rs") || path.starts_with(&backend_root),
+                "{} bypasses shared adapter",
+                path.display()
+            );
         }
-    }
-    inspect(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
+    });
 }
 
 #[test]
@@ -75,10 +67,19 @@ fn context_migrations_do_not_reparse_during_shared_evaluation() {
         "list/ul_style.rs",
     ] {
         let source = fs::read_to_string(root.join(name)).expect("migrated source should exist");
-        let shared = source
-            .split("fn evaluate_context(")
-            .nth(1)
+        let method = if source.contains("impl ConfiguredRule for ") {
+            "fn check("
+        } else {
+            "fn evaluate_context("
+        };
+        let (_, shared) = source
+            .split_once(method)
             .expect("rule must accept shared context");
+        let signature = shared.split_once('{').expect("evaluation body").0;
+        assert!(
+            signature.contains("&DocumentContext<"),
+            "{name} must take shared context"
+        );
         let implementation = shared.split("#[cfg(test)]").next().unwrap_or(shared);
         assert!(
             !implementation.contains("DocumentContext::new("),
@@ -141,6 +142,7 @@ fn cli_configuration_preparation_is_shared_within_each_operation() {
     for source in [
         include_str!("../src/cli/workflow/check.rs"),
         include_str!("../src/cli/workflow/check/config.rs"),
+        include_str!("../src/cli/workflow/check/unsafe_fixes.rs"),
         include_str!("../src/cli/workflow/check/stdin.rs"),
         include_str!("../src/cli/workflow/fmt.rs"),
     ] {

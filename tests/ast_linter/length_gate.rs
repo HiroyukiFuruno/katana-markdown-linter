@@ -10,7 +10,7 @@ fn standard_gate_checks_production_after_external_test_module() {
 
     assert!(report.contains("src/lib.rs:1:1"), "{report}");
     assert!(
-        report.contains("File exceeds 200-line limit (current: 201, excluding tests)"),
+        report.contains("File exceeds 200-line limit (current: 203)"),
         "{report}"
     );
 }
@@ -39,7 +39,7 @@ fn failed_gate(case: &str, source: &str) -> String {
         .as_nanos();
     let root = std::env::temp_dir().join(format!("kml-ast-{}-{case}-{nonce}", std::process::id()));
     fs::create_dir(&root).expect("create isolated KAL fixture");
-    let output = run_fixture(&root, source);
+    let output = run_fixture(&root, source, "");
     fs::remove_dir_all(root).expect("remove isolated KAL fixture");
     let output = output.expect("run repository AST gate on fixture");
     assert!(!output.status.success(), "fixture must fail the AST gate");
@@ -51,7 +51,7 @@ fn failed_gate(case: &str, source: &str) -> String {
     .replace('\\', "/")
 }
 
-fn run_fixture(root: &Path, source: &str) -> std::io::Result<Output> {
+fn run_fixture(root: &Path, source: &str, tests: &str) -> std::io::Result<Output> {
     let src = root.join("src");
     fs::create_dir(&src)?;
     fs::write(root.join("Cargo.toml"), "[workspace]\n")?;
@@ -60,7 +60,7 @@ fn run_fixture(root: &Path, source: &str) -> std::io::Result<Output> {
         root.join("kal.json"),
     )?;
     fs::write(src.join("lib.rs"), source)?;
-    fs::write(src.join("tests.rs"), "")?;
+    fs::write(src.join("tests.rs"), tests)?;
 
     // WHY: 子プロセスで同じ検査を起動し、並列テストの作業ディレクトリを変えない。
     Command::new(std::env::current_exe()?)
@@ -68,4 +68,24 @@ fn run_fixture(root: &Path, source: &str) -> std::io::Result<Output> {
         .env_remove("KAL_CONFIG_PATH")
         .current_dir(root)
         .output()
+}
+
+#[test]
+fn standard_gate_enforces_exact_test_file_boundary() {
+    for lines in [200, 201] {
+        let root = tempfile::tempdir().expect("fixture");
+        let tests = "const _: () = ();\n".repeat(lines);
+        let output = run_fixture(root.path(), "#[cfg(test)]\nmod tests;\n", &tests).expect("KAL");
+        let report = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .replace('\\', "/");
+        assert_eq!(output.status.success(), lines == 200, "{report}");
+        if lines > 200 {
+            assert!(report.contains("src/tests.rs:1:1"), "{report}");
+            assert!(report.contains("200-line limit (current: 201)"), "{report}");
+        }
+    }
 }

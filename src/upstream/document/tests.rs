@@ -67,3 +67,22 @@ fn tags_inside_parameters_preserve_adapter_behavior() {
     assert_eq!(runtime.properties.len(), 2);
     assert_eq!(build.properties.len(), 1);
 }
+
+#[test]
+fn catalog_distinguishes_non_rules_from_broken_rule_documents() {
+    use super::UpstreamDocumentService;
+    use std::fs;
+
+    let dir = tempfile::tempdir().unwrap();
+    let docs = dir.path();
+    fs::write(docs.join("CustomRules.md"), "not a rule").unwrap();
+    fs::write(docs.join("md001.md"), "# `MD001` - Title\n").unwrap();
+    let catalog = UpstreamDocumentService::load_catalog_from_dir(docs).unwrap();
+    assert_eq!(catalog.rules.len(), 1);
+    assert_eq!(catalog.rules[0].id, "MD001");
+    fs::write(docs.join("md002.md"), "invalid markdown header").unwrap();
+    let error = UpstreamDocumentService::load_catalog_from_dir(docs).unwrap_err();
+    assert!(error.contains("md002.md") && error.contains("invalid rule header"));
+    let missing = UpstreamDocumentService::load_catalog_from_dir(&docs.join("absent")).unwrap_err();
+    assert!(missing.contains("absent"));
+}

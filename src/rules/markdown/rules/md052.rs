@@ -1,3 +1,4 @@
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 mod indented_code;
 mod shortcut;
 
@@ -6,37 +7,20 @@ use self::shortcut::shortcut_references;
 use crate::rules::markdown::document::SourceRange;
 use crate::rules::markdown::{
     DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule, OfficialRuleMeta,
-    RuleConfig,
 };
 use std::collections::HashSet;
-use std::path::Path;
 
 /// MD052 / reference-links-images — Reference links and images.
 pub struct ReferenceLinksImagesRule;
 
-impl MarkdownRule for ReferenceLinksImagesRule {
-    fn id(&self) -> &'static str {
-        "MD052"
-    }
+impl ConfiguredRule for ReferenceLinksImagesRule {
+    const ID: &'static str = "MD052";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD052")
-    }
-
-    fn evaluate(&self, file_path: &Path, content: &str) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, None)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        _config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD052");
         let definitions = reference_definition_labels(ctx);
-        let ignored_labels = ignored_labels(_config);
-        let include_shortcut = shortcut_syntax(_config);
+        let ignored_labels = ignored_labels(&settings)?;
+        let include_shortcut = settings.read("shortcut_syntax", false)?;
         let indented_code_lines = indented_code_line_indexes(ctx);
         let mut diagnostics = Vec::new();
         for link in ctx.inline_links() {
@@ -60,8 +44,16 @@ impl MarkdownRule for ReferenceLinksImagesRule {
                 }
             }
         }
-        diagnostics
+        Ok(diagnostics)
     }
+}
+
+fn ignored_labels(settings: &Settings<'_>) -> Result<HashSet<String>, crate::Error> {
+    let labels = settings.read("ignored_labels", vec![String::from("x")])?;
+    Ok(labels
+        .into_iter()
+        .map(|label| normalize_label(&label))
+        .collect())
 }
 
 fn reference_definition_labels(ctx: &DocumentContext<'_>) -> HashSet<String> {
@@ -69,23 +61,6 @@ fn reference_definition_labels(ctx: &DocumentContext<'_>) -> HashSet<String> {
         .iter()
         .map(|definition| normalize_label(definition.label))
         .collect()
-}
-
-fn ignored_labels(config: Option<&RuleConfig>) -> HashSet<String> {
-    config
-        .and_then(|config| config.properties.get("ignored_labels"))
-        .and_then(|raw| serde_json::from_str::<Vec<String>>(raw).ok())
-        .unwrap_or_else(|| vec!["x".to_string()])
-        .into_iter()
-        .map(|label| normalize_label(&label))
-        .collect()
-}
-
-fn shortcut_syntax(config: Option<&RuleConfig>) -> bool {
-    config
-        .and_then(|config| config.properties.get("shortcut_syntax"))
-        .and_then(|value| value.parse::<bool>().ok())
-        .unwrap_or(false)
 }
 
 fn should_report_label(
@@ -126,6 +101,7 @@ fn diagnostic_for_range(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn reports_collapsed_reference_links_and_images() {

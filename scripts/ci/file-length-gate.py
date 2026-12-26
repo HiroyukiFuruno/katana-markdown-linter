@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reject changed implementation files longer than 200 physical lines."""
+"""Reject implementation files longer than 200 physical lines."""
 
 from __future__ import annotations
 
@@ -12,13 +12,14 @@ from pathlib import Path
 LIMIT = 200
 IMPLEMENTATION_SUFFIXES = {
     ".c", ".cc", ".cpp", ".cs", ".go", ".h", ".java", ".js", ".jsx",
-    ".kt", ".just", ".ps1", ".mjs", ".cjs", ".bash", ".zsh", ".py", ".rb", ".rs", ".sh", ".swift", ".ts", ".tsx",
+    ".kt", ".just", ".ps1", ".mjs", ".cjs", ".bash", ".zsh", ".py", ".rb", ".rs", ".sh", ".swift", ".ts", ".tsx", ".mts", ".cts", ".ksh", ".fish", ".psm1", ".bashrc", ".lua",
 }
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--all", action="store_true", help="Inspect all tracked and new implementation files")
     scope.add_argument("--staged", action="store_true", help="Inspect changes in the Git index")
     scope.add_argument("--paths", nargs="*", help="Explicit files to inspect")
     scope.add_argument("--base-ref", help="Git ref used to find changed files")
@@ -48,14 +49,18 @@ def implementation_paths(args: argparse.Namespace) -> list[Path]:
         paths = [Path(os.fsdecode(name)) for metadata, name in zip(fields[::2], fields[1::2])
                  if metadata.split()[1].startswith(b"100")]
         return [path for path in paths if implementation(path)]
-    paths = [Path(path) for path in args.paths] if args.paths else git_paths(base_ref)
+    if args.all:
+        files = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        paths = [Path(os.fsdecode(name)) for name in files.split(b"\0") if name]
+    else:
+        paths = [Path(path) for path in args.paths] if args.paths is not None else git_paths(base_ref)
     return [path for path in paths if path.is_file() and not path.is_symlink()
             and implementation(path)]
 
 
 def implementation(path: Path) -> bool:
     return (path.suffix in IMPLEMENTATION_SUFFIXES or path.name in {"Justfile", "Makefile"}
-            or ".githooks" in path.parts)
+            or ".githooks" in path.parts or (not path.suffix and "scripts" in path.parts))
 
 
 def violations(paths: list[Path], staged: bool = False) -> list[tuple[Path, int]]:

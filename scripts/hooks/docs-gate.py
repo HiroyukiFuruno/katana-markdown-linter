@@ -51,7 +51,10 @@ def rule_map_unchanged(base, head):
 def range_docs(base, head):
     # Every newly introduced commit must itself modify README only.  Net
     # diff alone could hide a code change followed by a revert.
-    git("merge-base", "--is-ancestor", base, head)
+    ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", base, head])
+    if ancestry.returncode == 1:
+        return False
+    ancestry.check_returncode()
     commits = git("rev-list", "--reverse", f"{base}..{head}").decode().splitlines()
     if not commits or not changed([base, head]):
         return False
@@ -131,80 +134,58 @@ def scope(mode, args):
         if range_docs(base, head):
             return [([base, head], head)]
     elif mode == "pushed":
-        refs = sys.stdin.read().splitlines()
-        if not refs:
+        return pushed_scope()
+
+
+def pushed_scope():
+    head = git("rev-parse", "HEAD").decode().strip()
+    changes = []
+    deleted = False
+    for row in sys.stdin:
+        local, oid, remote, base = row.split()
+        if not OID.fullmatch(oid) or not OID.fullmatch(base):
+            raise ValueError("Invalid pre-push object ID")
+        if local == "(delete)" and ZERO.fullmatch(oid):
+            if not remote.startswith(("refs/heads/", "refs/tags/")) or ZERO.fullmatch(base):
+                raise ValueError("Invalid remote ref deletion")
+            deleted = True
+            continue
+        tag = local.startswith("refs/tags/") and remote.startswith("refs/tags/")
+        target = git("rev-parse", f"{oid}^{{commit}}").decode().strip() if tag else oid
+        if target != head:
+            raise ValueError("Push one checked-out commit at a time")
+        changes.append((local, remote, base, oid))
+    if deleted and not changes:
+        return "noop"
+    if git("status", "--porcelain", "--untracked-files=no").strip():
+        raise ValueError("Commit tracked working-tree changes before pushing")
+    if deleted or not changes:
+        return None
+    checks = []
+    for local, remote, base, oid in changes:
+        if any(release_ref(ref) or not ref.startswith("refs/heads/") for ref in (local, remote)):
             return None
-        result = []
-        for row in refs:
-            fields = row.split()
-            if len(fields) != 4:
-                return None
-            local_ref, local_sha, remote_ref, remote_sha = fields
-            if release_ref(local_ref) or release_ref(remote_ref) or not local_ref.startswith("refs/heads/") or not remote_ref.startswith("refs/heads/"):
-                return None
-            if not all(OID.fullmatch(x) and not ZERO.fullmatch(x) for x in (local_sha, remote_sha)):
-                return None
-            if not range_docs(remote_sha, local_sha):
-                return None
-            result.append(([remote_sha, local_sha], local_sha))
-        return result
-    return None
+        if ZERO.fullmatch(base) or not range_docs(base, oid):
+            return None
+        checks.append(([base, oid], oid))
+    return checks
 
 
 def main():
     mode, *args = sys.argv[1:]
-    if mode == "pushed":
-        # Capture once: Git provides all pushed updates on stdin. Never validate
-        # the current working tree on behalf of a different pushed commit.
-        import io
-        lines = sys.stdin.read()
-        try:
-            head = git("rev-parse", "HEAD").decode().strip()
-            updates = 0
-            deletions = 0
-            for row in lines.splitlines():
-                fields = row.split()
-                if len(fields) != 4:
-                    raise ValueError("Invalid pre-push ref update")
-                local_ref, local_oid, remote_ref, remote_oid = fields
-                if not all(OID.fullmatch(oid) for oid in (local_oid, remote_oid)):
-                    raise ValueError("Invalid pre-push object ID")
-                if local_ref == "(delete)" and ZERO.fullmatch(local_oid):
-                    if not remote_ref.startswith(("refs/heads/", "refs/tags/")) or ZERO.fullmatch(remote_oid):
-                        raise ValueError("Invalid remote ref deletion")
-                    deletions += 1
-                    continue
-                updates += 1
-                target = local_oid
-                if local_ref.startswith("refs/tags/") and remote_ref.startswith("refs/tags/"):
-                    # Signed annotated tags use a tag object OID, not the
-                    # commit OID. The peeled commit still must equal HEAD.
-                    target = git("rev-parse", f"{local_oid}^{{commit}}").decode().strip()
-                if target != head:
-                    raise ValueError("Push one checked-out commit at a time")
-            if deletions and not updates:
-                print("noop")
-                return 0
-            if git("status", "--porcelain", "--untracked-files=no").strip():
-                raise ValueError("Commit tracked working-tree changes before pushing")
-        except (ValueError, OSError, subprocess.CalledProcessError) as exc:
-            print(str(exc), file=sys.stderr)
-            return 1
-        sys.stdin = io.StringIO(lines)
     try:
         checks = scope(mode, args)
-    except (ValueError, OSError, subprocess.CalledProcessError):
-        checks = None
-    if not checks:
-        print("full")
-        return 0
-    try:
-        for diff_args, rev in checks:
-            validate(diff_args, rev)
-    except (ValueError, UnicodeError, OSError, subprocess.CalledProcessError) as exc:
+        if checks == "noop":
+            print("noop")
+        elif not checks:
+            print("full")
+        else:
+            for diff_args, rev in checks:
+                validate(diff_args, rev)
+            print("docs")
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         print(f"README validation failed: {exc}", file=sys.stderr)
         return 1
-    print("docs")
     return 0
 
 

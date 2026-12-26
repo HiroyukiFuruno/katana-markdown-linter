@@ -11,6 +11,8 @@ import subprocess
 import sys
 from typing import Any
 
+from kml_report import file_reports
+
 
 SCHEMA_VERSION = 1
 
@@ -49,30 +51,29 @@ def run_kml(command: list[str]) -> dict[str, Any]:
 
 
 def load_line(path: str, line_number: int) -> str:
-    try:
-        lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return ""
+    lines = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
     if line_number < 1 or line_number > len(lines):
-        return ""
+        raise ValueError(f"{path}: invalid diagnostic line {line_number}")
     return lines[line_number - 1].strip()
 
 
 def fingerprint(path: str, diagnostic: dict[str, Any]) -> tuple[str, str, str, str]:
-    line = int(diagnostic.get("line") or 0)
+    line = diagnostic["line"]
     return (
         path,
-        str(diagnostic.get("rule_id") or ""),
-        str(diagnostic.get("message") or ""),
+        diagnostic["rule_id"],
+        diagnostic["message"],
         load_line(path, line),
     )
 
 
 def collect(report: dict[str, Any]) -> collections.Counter[tuple[str, str, str, str]]:
     counter: collections.Counter[tuple[str, str, str, str]] = collections.Counter()
-    for file_report in report.get("files", []):
-        path = str(file_report.get("path") or "")
-        for diagnostic in file_report.get("diagnostics", []):
+    if not file_reports(report):
+        raise ValueError("no dogfood inputs were reported")
+    for file_report in report["files"]:
+        path = file_report["path"]
+        for diagnostic in file_report["diagnostics"]:
             counter[fingerprint(path, diagnostic)] += 1
     return counter
 
@@ -103,14 +104,18 @@ def load_baseline(path: pathlib.Path) -> collections.Counter[tuple[str, str, str
     if payload.get("schema_version") != SCHEMA_VERSION:
         raise SystemExit(f"unsupported dogfood baseline schema: {payload.get('schema_version')}")
     counter: collections.Counter[tuple[str, str, str, str]] = collections.Counter()
-    for item in payload.get("diagnostics", []):
+    for item in payload["diagnostics"]:
         key = (
-            str(item.get("path") or ""),
-            str(item.get("rule_id") or ""),
-            str(item.get("message") or ""),
-            str(item.get("line_text") or ""),
+            item["path"],
+            item["rule_id"],
+            item["message"],
+            item["line_text"],
         )
-        counter[key] += int(item.get("count") or 0)
+        if type(item["count"]) is not int or item["count"] < 1:
+            raise ValueError("expected a positive diagnostic count")
+        counter[key] += item["count"]
+    if sum(counter.values()) != payload["total_diagnostics"]:
+        raise ValueError("dogfood baseline count mismatch")
     return counter
 
 
@@ -128,8 +133,8 @@ def print_counter(title: str, counter: collections.Counter[tuple[str, str, str, 
 def main() -> int:
     args = parse_args()
     report = run_kml(args.command)
-    if report.get("errors"):
-        print(json.dumps(report.get("errors"), indent=2, ensure_ascii=False), file=sys.stderr)
+    if report["errors"]:
+        print(json.dumps(report["errors"], indent=2, ensure_ascii=False), file=sys.stderr)
         return 2
 
     report_path = pathlib.Path(args.report)

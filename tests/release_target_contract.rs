@@ -1,68 +1,6 @@
-use std::fs;
-use std::path::PathBuf;
-use std::process::{Command, Output};
-
-struct ReleaseTargetCommand {
-    target_version: &'static str,
-    latest_version: Option<&'static str>,
-    github_releases_json: Option<PathBuf>,
-    override_enabled: bool,
-}
-
-impl ReleaseTargetCommand {
-    fn new(target_version: &'static str, latest_version: &'static str) -> Self {
-        Self {
-            target_version,
-            latest_version: Some(latest_version),
-            github_releases_json: None,
-            override_enabled: false,
-        }
-    }
-
-    fn with_github_releases_json(target_version: &'static str, path: PathBuf) -> Self {
-        Self {
-            target_version,
-            latest_version: None,
-            github_releases_json: Some(path),
-            override_enabled: false,
-        }
-    }
-
-    fn with_override(mut self) -> Self {
-        self.override_enabled = true;
-        self
-    }
-
-    fn run(&self) -> Output {
-        let mut command = Command::new("python3");
-        command
-            .current_dir(env!("CARGO_MANIFEST_DIR"))
-            .arg("scripts/release/verify-release-target.py")
-            .arg("--target-version")
-            .arg(self.target_version);
-        if let Some(latest_version) = self.latest_version {
-            command.arg("--latest-version").arg(latest_version);
-        }
-        if let Some(path) = &self.github_releases_json {
-            command.arg("--github-releases-json").arg(path);
-        }
-        if self.override_enabled {
-            command.env("KML_RELEASE_ALLOW_VERSION_LINE_OVERRIDE", "1");
-        }
-        command
-            .output()
-            .expect("release target verifier should run")
-    }
-}
-
-fn write_github_releases_fixture(name: &str, content: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "kml-release-target-{name}-{}.json",
-        std::process::id()
-    ));
-    fs::write(&path, content).expect("release fixture should be writable");
-    path
-}
+#[path = "release_target_contract/command.rs"]
+mod command;
+use command::{write_github_releases_fixture, ReleaseTargetCommand};
 
 #[test]
 fn patch_release_after_latest_patch_is_accepted() {
@@ -193,4 +131,13 @@ fn patch_skip_requires_override() {
         "expected explicit override to pass, stderr: {}",
         String::from_utf8_lossy(&override_output.stderr)
     );
+}
+
+#[test]
+fn missing_or_malformed_release_data_cannot_approve_a_release() {
+    for raw in ["[]", "invalid", r#"[{"tag_name":"v1.0.0"}]"#] {
+        let fixture = write_github_releases_fixture("invalid-data", raw);
+        let output = ReleaseTargetCommand::with_github_releases_json("v1.0.1", fixture).run();
+        assert!(!output.status.success());
+    }
 }

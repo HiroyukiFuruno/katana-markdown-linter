@@ -85,6 +85,6 @@ Unsupported platforms fail before download with an explicit platform error.
 - MCP launchers do not write wrapper logs to stdout, preserving JSON-RPC stdio.
 
 For full CLI usage, rule coverage, and other install channels, see the
-[repository README](https://github.com/HiroyukiFuruno/katana-markdown-linter).
+[repository README](https://github.com/yukiyukiyukihiro/katana-markdown-linter).
 Report package issues through
-[GitHub Issues](https://github.com/HiroyukiFuruno/katana-markdown-linter/issues).
+[GitHub Issues](https://github.com/yukiyukiyukihiro/katana-markdown-linter/issues).

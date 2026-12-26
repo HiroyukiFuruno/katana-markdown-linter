@@ -1,21 +1,14 @@
 use zed_extension_api::{self as zed, settings::LspSettings, Command, LanguageServerId, Worktree};
 
-fn extract_kml_version(raw_version: &str) -> Option<(u8, u8)> {
-    for token in raw_version.split_whitespace() {
-        let normalized = token.trim_matches(|ch: char| !ch.is_ascii_digit() && ch != '.');
-        let mut parts = normalized.split('.');
+use semver::Version;
 
-        let major: u8 = parts.next()?.parse().ok()?;
-        let minor: u8 = parts.next()?.parse().ok()?;
-
-        return Some((major, minor));
-    }
-
-    None
-}
-
-fn is_compatible_kml_version(raw_version: &str) -> bool {
-    matches!(extract_kml_version(raw_version), Some((0, 19)))
+fn version_line(raw: &str) -> zed::Result<(u64, u64)> {
+    let value = match raw.split_whitespace().collect::<Vec<_>>().as_slice() {
+        [version] | ["kml" | "katana-markdown-linter", version] => *version,
+        _ => return Err("unexpected kml --version output".into()),
+    };
+    let version = Version::parse(value).map_err(|err| format!("invalid kml version: {err}"))?;
+    Ok((version.major, version.minor))
 }
 
 struct KatanaMarkdownLinterExtension;
@@ -42,7 +35,7 @@ impl zed::Extension for KatanaMarkdownLinterExtension {
                 .ok_or_else(|| "kml executable not found in PATH".to_string())?;
         }
 
-        warn_on_incompatible_version(&executable_path);
+        check_version(&executable_path)?;
 
         Ok(Command {
             command: executable_path,
@@ -52,32 +45,50 @@ impl zed::Extension for KatanaMarkdownLinterExtension {
     }
 }
 
-fn warn_on_incompatible_version(executable_path: &str) {
+fn check_version(executable_path: &str) -> zed::Result<()> {
     let mut command = zed::process::Command {
         command: executable_path.to_owned(),
         args: vec!["--version".to_string()],
         env: vec![],
     };
 
-    match command.output() {
-        Ok(output) => {
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            let version = if stdout.trim().is_empty() {
-                stderr.trim()
-            } else {
-                stdout.trim()
-            };
-            if version.is_empty() {
-                eprintln!("Could not determine kml version output from kml --version");
-            } else if !is_compatible_kml_version(version) {
-                eprintln!(
-                    "Warning: kml version may be incompatible with this extension. \"kml --version\" returned: {version}"
-                );
-            }
-        }
-        Err(err) => eprintln!("Failed to run kml --version: {err}"),
+    let output = command.output()?;
+    if output.status != Some(0) {
+        return Err(format!(
+            "kml --version failed ({:?}): {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        ));
     }
+    let raw = std::str::from_utf8(&output.stdout).map_err(|err| err.to_string())?;
+    let expected = env!("CARGO_PKG_VERSION");
+    if version_line(raw)? != version_line(expected)? {
+        eprintln!(
+            "kml {} may be incompatible with extension {expected}",
+            raw.trim()
+        );
+    }
+    Ok(())
 }
 
 zed::register_extension!(KatanaMarkdownLinterExtension);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_line_requires_a_complete_version() {
+        let version = env!("CARGO_PKG_VERSION");
+        for prefix in ["", "kml ", "katana-markdown-linter "] {
+            assert_eq!(
+                version_line(&format!("{prefix}{version}\n")),
+                version_line(version)
+            );
+        }
+        assert_eq!(version_line("kml 1.2.3").unwrap(), (1, 2));
+        for invalid in ["", "kml", "kml 1.2", "error 1.2.3"] {
+            assert!(version_line(invalid).is_err());
+        }
+    }
+}

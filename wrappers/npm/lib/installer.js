@@ -37,14 +37,18 @@ class KmlInstaller {
       return binaryPath;
     }
     const workRoot = fs.mkdtempSync(path.join(os.tmpdir(), "kml-npm-wrapper-"));
-    const archivePath = this.prepareArchive(workRoot);
-    this.verifyChecksum(archivePath);
-    this.extractArchive(archivePath, workRoot);
-    const extractedBinary = this.findExtractedBinary(workRoot);
-    fs.mkdirSync(path.dirname(binaryPath), { recursive: true });
-    fs.copyFileSync(extractedBinary, binaryPath);
-    fs.chmodSync(binaryPath, 0o755);
-    return binaryPath;
+    try {
+      const archivePath = this.prepareArchive(workRoot);
+      this.verifyChecksum(archivePath);
+      this.extractArchive(archivePath, workRoot);
+      const extractedBinary = this.findExtractedBinary(workRoot);
+      fs.mkdirSync(path.dirname(binaryPath), { recursive: true });
+      fs.copyFileSync(extractedBinary, binaryPath);
+      fs.chmodSync(binaryPath, 0o755);
+      return binaryPath;
+    } finally {
+      fs.rmSync(workRoot, { recursive: true });
+    }
   }
 
   prepareArchive(workRoot) {
@@ -94,7 +98,7 @@ class KmlInstaller {
   }
 
   archiveUrl(name) {
-    const repo = "HiroyukiFuruno/katana-markdown-linter";
+    const repo = "yukiyukiyukihiro/katana-markdown-linter";
     return `https://github.com/${repo}/releases/download/${this.version}/${name}`;
   }
 

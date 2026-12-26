@@ -13,49 +13,27 @@ pub(super) struct Args {
 }
 
 impl Args {
-    pub(super) fn parse(args: impl Iterator<Item = String>) -> Self {
+    pub(super) fn parse(args: impl Iterator<Item = String>) -> Result<Self, String> {
         let mut parsed = Self {
             output: PathBuf::from("tmp/reports/perf-report.json"),
             iterations: DEFAULT_ITERATIONS,
             samples: DEFAULT_SAMPLES,
             warmup: DEFAULT_WARMUP,
         };
-        let mut args = args.peekable();
+        let mut args = args;
         while let Some(arg) = args.next() {
-            if matches!(
-                arg.as_str(),
-                "--output" | "--iterations" | "--samples" | "--warmup"
-            ) {
-                parsed.apply_option(&arg, args.next());
+            let value = args
+                .next()
+                .ok_or_else(|| format!("missing value for {arg}"))?;
+            match arg.as_str() {
+                "--output" => parsed.output = PathBuf::from(value),
+                "--iterations" => parsed.iterations = count(&arg, &value, false)?,
+                "--samples" => parsed.samples = count(&arg, &value, false)?,
+                "--warmup" => parsed.warmup = count(&arg, &value, true)?,
+                _ => return Err(format!("unknown option {arg}")),
             }
         }
-        parsed
-    }
-
-    fn apply_option(&mut self, arg: &str, value: Option<String>) {
-        match arg {
-            "--output" => {
-                if let Some(value) = value {
-                    self.output = PathBuf::from(value);
-                }
-            }
-            "--iterations" => {
-                if let Some(value) = value {
-                    self.iterations = parse_positive(&value, DEFAULT_ITERATIONS);
-                }
-            }
-            "--samples" => {
-                if let Some(value) = value {
-                    self.samples = parse_positive(&value, DEFAULT_SAMPLES);
-                }
-            }
-            "--warmup" => {
-                if let Some(value) = value {
-                    self.warmup = value.parse().unwrap_or(DEFAULT_WARMUP);
-                }
-            }
-            _ => {}
-        }
+        Ok(parsed)
     }
 
     pub(super) fn scaled(&self, factor: usize) -> Self {
@@ -65,10 +43,12 @@ impl Args {
     }
 }
 
-fn parse_positive(value: &str, default: usize) -> usize {
-    value
-        .parse()
-        .ok()
-        .filter(|parsed| *parsed > 0)
-        .unwrap_or(default)
+fn count(arg: &str, value: &str, allow_zero: bool) -> Result<usize, String> {
+    let n = value
+        .parse::<usize>()
+        .map_err(|err| format!("{arg}: {err}"))?;
+    if n == 0 && !allow_zero {
+        return Err(format!("{arg} must be positive"));
+    }
+    Ok(n)
 }

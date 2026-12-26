@@ -19,13 +19,13 @@ impl MarkdownLinter {
         options: &LintOptions,
     ) -> Result<Vec<LintResult>, Error> {
         let severity_map = SeverityMapBuilder::lint(options);
-        let diagnostics = rules::markdown::MarkdownLinterOps::evaluate_all(
+        let diagnostics = rules::markdown::MarkdownLinterOps::try_evaluate_all(
             file_path,
             content,
             true,
             &severity_map,
             &options.rules,
-        );
+        )?;
         Ok(diagnostics.into_iter().map(Into::into).collect())
     }
 
@@ -33,13 +33,13 @@ impl MarkdownLinter {
         let severity_map = SeverityMapBuilder::fix(options);
         let path = Path::new("<memory>");
         let evaluate = |current: &str| {
-            Ok(rules::markdown::MarkdownLinterOps::evaluate_all(
+            Ok(rules::markdown::MarkdownLinterOps::try_evaluate_all(
                 path,
                 current,
                 true,
                 &severity_map,
                 &options.rules,
-            )
+            )?
             .into_iter()
             .map(Into::into)
             .collect::<Vec<LintResult>>())

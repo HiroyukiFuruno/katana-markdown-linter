@@ -1,47 +1,22 @@
+use crate::rules::markdown::settings::{ConfiguredRule, Evaluation, Settings};
 use crate::rules::markdown::{
     DiagnosticRange, DiagnosticSeverity, DocumentContext, MarkdownDiagnostic, MarkdownRule,
     OfficialRuleMeta, SourceRange,
 };
-use crate::types::RuleConfig;
-use std::path::Path;
 
 /// MD044 / proper-names — Proper names.
 pub struct ProperNamesRule;
 
-impl MarkdownRule for ProperNamesRule {
-    fn id(&self) -> &'static str {
-        "MD044"
-    }
+impl ConfiguredRule for ProperNamesRule {
+    const ID: &'static str = "MD044";
 
-    fn official_meta(&self) -> Option<OfficialRuleMeta> {
-        crate::rules::markdown::catalog::get_official_meta("MD044")
-    }
-
-    fn evaluate(&self, _file_path: &Path, _content: &str) -> Vec<MarkdownDiagnostic> {
-        Vec::new()
-    }
-
-    fn evaluate_configured(
-        &self,
-        file_path: &Path,
-        content: &str,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
-        let ctx = DocumentContext::new(file_path, content);
-        self.evaluate_context(&ctx, config)
-    }
-
-    fn evaluate_context(
-        &self,
-        ctx: &DocumentContext<'_>,
-        config: Option<&RuleConfig>,
-    ) -> Vec<MarkdownDiagnostic> {
+    fn check(&self, ctx: &DocumentContext<'_>, settings: Settings<'_>) -> Evaluation {
         let meta = self.official_meta().expect("always Some for MD044");
-        let names = configured_names(config);
+        let include_code_blocks = settings.read("code_blocks", true)?;
+        let names = settings.read("names", Vec::<String>::new())?;
         if names.is_empty() {
-            return Vec::new();
+            return Ok(Vec::new());
         }
-        let include_code_blocks = include_code_blocks(config);
 
         let mut diagnostics = Vec::new();
         for (i, line) in ctx.lines().iter().enumerate() {
@@ -61,7 +36,7 @@ impl MarkdownRule for ProperNamesRule {
                 ));
             }
         }
-        diagnostics
+        Ok(diagnostics)
     }
 }
 
@@ -93,20 +68,6 @@ fn proper_name_diagnostic(
             replacement,
         }),
     }
-}
-
-fn configured_names(config: Option<&RuleConfig>) -> Vec<String> {
-    let Some(raw) = config.and_then(|config| config.properties.get("names")) else {
-        return Vec::new();
-    };
-    serde_json::from_str::<Vec<String>>(raw).unwrap_or_default()
-}
-
-fn include_code_blocks(config: Option<&RuleConfig>) -> bool {
-    config
-        .and_then(|config| config.properties.get("code_blocks"))
-        .and_then(|value| value.parse::<bool>().ok())
-        .unwrap_or(true)
 }
 
 fn proper_name_fixes(

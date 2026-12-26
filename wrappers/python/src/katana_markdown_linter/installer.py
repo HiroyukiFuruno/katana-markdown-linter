@@ -7,8 +7,9 @@ import tarfile
 import tempfile
 import urllib.request
 import zipfile
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+
+from . import __version__
 
 
 class BinaryRole:
@@ -73,7 +74,7 @@ class KmlInstaller:
         return f"{self.role.archive_prefix}-{self.version}-{self.target}.{suffix}"
 
     def _archive_url(self, name: str) -> str:
-        repo = "HiroyukiFuruno/katana-markdown-linter"
+        repo = "yukiyukiyukihiro/katana-markdown-linter"
         return f"https://github.com/{repo}/releases/download/{self.version}/{name}"
 
     def _binary_name(self) -> str:
@@ -124,11 +125,7 @@ class KmlInstaller:
         explicit_version = os.environ.get("KML_WRAPPER_VERSION")
         if explicit_version:
             return explicit_version if explicit_version.startswith("v") else f"v{explicit_version}"
-        try:
-            package_version = version("katana-markdown-linter")
-        except PackageNotFoundError:
-            package_version = "0.20.0"
-        return f"v{package_version}"
+        return f"v{__version__}"
 
     def _verify_checksum(self, archive_path: Path) -> None:
         checksum_path = Path(f"{archive_path}.sha256")

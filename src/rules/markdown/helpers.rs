@@ -43,7 +43,14 @@ impl RuleHelpers {
             return None;
         }
         let prefix = &trimmed[..dot_pos];
-        prefix.parse::<u32>().ok()
+        if prefix.is_empty() || !prefix.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        const DECIMAL_RADIX: u32 = 10;
+        prefix.bytes().try_fold(0u32, |n, digit| {
+            n.checked_mul(DECIMAL_RADIX)?
+                .checked_add(u32::from(digit - b'0'))
+        })
     }
 
     /// Push a diagnostic with standard structure.

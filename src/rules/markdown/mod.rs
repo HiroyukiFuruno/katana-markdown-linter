@@ -1,3 +1,4 @@
+mod settings;
 mod types;
 pub use types::*;
 pub mod broken_link;
@@ -25,6 +26,14 @@ pub trait MarkdownRule: Send + Sync {
         config: Option<&RuleConfig>,
     ) -> Vec<MarkdownDiagnostic> {
         self.evaluate_configured(ctx.file_path(), ctx.content(), config)
+    }
+
+    fn try_evaluate_context(
+        &self,
+        ctx: &DocumentContext<'_>,
+        config: Option<&RuleConfig>,
+    ) -> Result<Vec<MarkdownDiagnostic>, crate::Error> {
+        Ok(self.evaluate_context(ctx, config))
     }
 
     fn evaluate_configured(

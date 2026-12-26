@@ -1,6 +1,6 @@
 {
   "name": "katana-markdown-linter",
-  "version": "0.20.4",
+  "version": "0.20.5",
   "description": "Fast Markdown linter and formatter with localized CLI help and version aliases.",
   "keywords": [
     "markdown",
@@ -11,14 +11,14 @@
     "mcp",
     "model-context-protocol"
   ],
-  "homepage": "https://github.com/HiroyukiFuruno/katana-markdown-linter#readme",
+  "homepage": "https://github.com/yukiyukiyukihiro/katana-markdown-linter#readme",
   "bugs": {
-    "url": "https://github.com/HiroyukiFuruno/katana-markdown-linter/issues"
+    "url": "https://github.com/yukiyukiyukihiro/katana-markdown-linter/issues"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/HiroyukiFuruno/katana-markdown-linter.git"
+    "url": "https://github.com/yukiyukiyukihiro/katana-markdown-linter.git"
   },
   "bin": {
     "katana-markdown-linter": "bin/katana-markdown-linter.js",
@@ -35,6 +35,6 @@
     "lib"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=26"
   }
 }

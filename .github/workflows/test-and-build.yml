@@ -50,6 +50,19 @@ jobs:
           scope="${scope%$'\r'}"
           echo "kind=$scope" >> "$GITHUB_OUTPUT"
 
+      - name: Set up Python
+        if: steps.scope.outputs.kind != 'docs'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+
+      - name: Set up Node.js 26
+        if: steps.scope.outputs.kind != 'docs'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
       - name: Install Rust toolchain
         if: steps.scope.outputs.kind != 'docs'
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -65,13 +78,13 @@ jobs:
 
       - name: Install cargo-llvm-cov
         if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-llvm-cov
 
       - name: Install just
         if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: just
 
@@ -97,11 +110,9 @@ jobs:
 
       - name: Run implementation file length gate
         if: steps.scope.outputs.kind != 'docs'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          python3 -m unittest scripts/test_file_length_gate.py scripts/test_verification_cycle.py
-          python3 scripts/ci/file-length-gate.py
+          python3 -m unittest scripts/test_file_length_gate.py scripts/test_verification_cycle.py scripts/test_kml_report.py scripts/test_registry_check.py
+          python3 scripts/ci/file-length-gate.py --all
 
       - name: Run issue-driven hook contract checks
         if: steps.scope.outputs.kind != 'docs' && (matrix.os != 'windows-latest')

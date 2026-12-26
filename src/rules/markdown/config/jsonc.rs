@@ -4,13 +4,13 @@ use std::iter::Peekable;
 use std::str::Chars;
 
 pub(super) fn parse_config_text(raw: &str) -> Result<Value, Error> {
-    let without_comments = strip_jsonc_comments(raw);
+    let without_comments = strip_jsonc_comments(raw)?;
     let normalized = strip_trailing_commas(&without_comments);
     serde_json::from_str(&normalized)
         .map_err(|err| Error::new(format!("failed to parse config: {err}")))
 }
 
-fn strip_jsonc_comments(input: &str) -> String {
+fn strip_jsonc_comments(input: &str) -> Result<String, Error> {
     let mut output = String::with_capacity(input.len());
     let mut chars = input.chars().peekable();
     let mut state = StringScanState::default();
@@ -31,13 +31,14 @@ fn strip_jsonc_comments(input: &str) -> String {
             }
             '/' if matches!(chars.peek(), Some('*')) => {
                 chars.next();
-                consume_block_comment(&mut chars);
+                consume_block_comment(&mut chars)?;
+                output.push(' ');
             }
             _ => output.push(ch),
         }
     }
 
-    output
+    Ok(output)
 }
 
 fn strip_trailing_commas(input: &str) -> String {
@@ -118,14 +119,17 @@ fn consume_optional_lf(chars: &mut Peekable<Chars<'_>>, output: &mut String) {
     }
 }
 
-fn consume_block_comment(chars: &mut Peekable<Chars<'_>>) {
+fn consume_block_comment(chars: &mut Peekable<Chars<'_>>) -> Result<(), Error> {
     let mut prev = '\0';
     for comment_ch in chars.by_ref() {
         if prev == '*' && comment_ch == '/' {
-            break;
+            return Ok(());
         }
         prev = comment_ch;
     }
+    Err(Error::new(
+        "failed to parse config: unterminated block comment",
+    ))
 }
 
 fn comma_is_trailing(chars: &[char], comma_index: usize) -> bool {

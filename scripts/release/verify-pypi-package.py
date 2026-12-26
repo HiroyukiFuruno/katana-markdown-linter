@@ -138,7 +138,7 @@ class PyPIPackageVerifier:
         metadata = self.distribution.read_wheel_text(wheel_path, metadata_name)
         required_fragments = [
             "Description-Content-Type: text/markdown",
-            "Project-URL: Homepage, https://github.com/HiroyukiFuruno/katana-markdown-linter",
+            "Project-URL: Homepage, https://github.com/yukiyukiyukihiro/katana-markdown-linter",
             "downloads the matching `kml`, `kml-mcp`, or `kml-mcp-remote`",
             "kml-mcp --workspace-root",
             "## Supported Platforms",

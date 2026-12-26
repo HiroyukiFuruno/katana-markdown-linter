@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::process::{Command, Output};
 
 struct RecoveryPlanCommand {
@@ -21,10 +22,14 @@ impl RecoveryPlanCommand {
     }
 
     fn run(&self) -> Output {
+        let workspace = tempfile::tempdir().expect("recovery test directory");
+        let state = workspace.path().join("target/release-verify-state.json");
+        std::fs::create_dir(state.parent().unwrap()).unwrap();
+        std::fs::write(&state, "existing release decision").unwrap();
         let mut command = Command::new("python3");
         command
-            .current_dir(env!("CARGO_MANIFEST_DIR"))
-            .arg("scripts/release/recover-accidental-release.py")
+            .current_dir(workspace.path())
+            .arg(recovery_script())
             .arg("--bad-version")
             .arg(self.bad_version)
             .arg("--latest-version")
@@ -36,7 +41,12 @@ impl RecoveryPlanCommand {
                 .arg("--replacement-version")
                 .arg(replacement_version);
         }
-        command.output().expect("recovery planner should run")
+        let output = command.output().expect("recovery planner should run");
+        assert_eq!(
+            std::fs::read_to_string(state).unwrap(),
+            "existing release decision"
+        );
+        output
     }
 }
 
@@ -89,4 +99,30 @@ fn recovery_plan_accepts_explicit_lower_replacement() {
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(stdout.contains("\"replacement_version\": \"v0.18.0\""));
+}
+
+fn recovery_script() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("scripts/release/recover-accidental-release.py")
+}
+
+#[test]
+fn missing_remote_does_not_produce_a_recovery_plan() {
+    let workspace = tempfile::tempdir().unwrap();
+    let output = Command::new("python3")
+        .current_dir(workspace.path())
+        .arg(recovery_script())
+        .args([
+            "--bad-version",
+            "v0.18.7",
+            "--remote",
+            "./missing",
+            "--output",
+            "json",
+        ])
+        .output()
+        .expect("recovery planner should run");
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(!workspace.path().join("target").exists());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("ls-remote"));
 }

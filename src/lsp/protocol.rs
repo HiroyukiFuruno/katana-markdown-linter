@@ -55,15 +55,20 @@ impl LspProtocol {
 
 fn read_content_length(reader: &mut impl BufRead) -> Result<Option<usize>, String> {
     let mut content_length = None;
+    let mut started = false;
     loop {
         let mut line = String::new();
         let read = reader
             .read_line(&mut line)
             .map_err(|err| format!("failed to read LSP header: {err}"))?;
         if read == 0 {
-            return Ok(None);
+            return if started {
+                Err("incomplete LSP headers".to_string())
+            } else {
+                Ok(None)
+            };
         }
-
+        started = true;
         let line = line.trim_end_matches(['\r', '\n']);
         if line.is_empty() {
             return content_length
@@ -71,16 +76,22 @@ fn read_content_length(reader: &mut impl BufRead) -> Result<Option<usize>, Strin
                 .ok_or_else(|| "missing Content-Length header".to_string());
         }
 
-        let Some((name, value)) = line.split_once(':') else {
-            continue;
-        };
-        if name.eq_ignore_ascii_case("Content-Length") {
-            content_length = Some(
-                value
-                    .trim()
-                    .parse::<usize>()
-                    .map_err(|err| format!("invalid Content-Length header: {err}"))?,
-            );
+        if let Some(length) = header_length(line)? {
+            if content_length.replace(length).is_some() {
+                return Err("duplicate Content-Length".into());
+            }
         }
     }
+}
+
+fn header_length(line: &str) -> Result<Option<usize>, String> {
+    let (name, value) = line.split_once(':').ok_or("invalid LSP header")?;
+    if !name.eq_ignore_ascii_case("Content-Length") {
+        return Ok(None);
+    }
+    value
+        .trim()
+        .parse()
+        .map(Some)
+        .map_err(|err| format!("invalid Content-Length header: {err}"))
 }

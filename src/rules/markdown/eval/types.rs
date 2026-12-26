@@ -7,7 +7,7 @@ pub struct RuleEntry {
     pub(super) id: &'static str,
     pub(super) official_meta: fn() -> Option<OfficialRuleMeta>,
     pub(super) evaluate_context:
-        fn(&DocumentContext<'_>, Option<&crate::RuleConfig>) -> Vec<MarkdownDiagnostic>,
+        fn(&DocumentContext<'_>, Option<&crate::RuleConfig>) -> super::Evaluation,
 }
 
 impl RuleEntry {
@@ -24,6 +24,6 @@ impl RuleEntry {
         ctx: &DocumentContext<'_>,
         config: Option<&crate::RuleConfig>,
     ) -> Vec<MarkdownDiagnostic> {
-        (self.evaluate_context)(ctx, config)
+        super::report(ctx.file_path(), (self.evaluate_context)(ctx, config))
     }
 }

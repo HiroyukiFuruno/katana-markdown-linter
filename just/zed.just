@@ -3,6 +3,7 @@
 # ============================================================
 
 zed-extension-compile:
+    cd editors/zed && cargo test --locked --lib
     cd editors/zed && cargo check --target wasm32-wasip1 --locked
 
 zed-extension-verify:

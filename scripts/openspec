@@ -1,77 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly OPENSPEC_NPX_PACKAGE="${KML_OPENSPEC_NPX_PACKAGE:-@fission-ai/openspec@2.4.1}"
+readonly OPENSPEC_NPX_PACKAGE="${KML_OPENSPEC_NPX_PACKAGE:-@fission-ai/openspec@2.4.2}"
 
 main() {
   if [[ -n "${KML_OPENSPEC_BIN:-}" ]]; then
     exec "${KML_OPENSPEC_BIN}" "$@"
   fi
 
-  local npx_bin
-  if ! npx_bin="$(resolve_npx)"; then
-    printf '%s\n' \
-      "OpenSpec launcher could not find npx or nvm-managed Node.js." \
-      "Install Node.js, set KML_OPENSPEC_BIN, or install nvm at \${HOME}/.nvm." >&2
-    exit 127
+  if ! node26_ready; then
+    local nvm_dir="${NVM_DIR:-${HOME}/.nvm}"
+    select_installed_node26 "${nvm_dir}" || {
+      echo "OpenSpec requires Node.js 26 and npx. Install Node.js 26 or set KML_OPENSPEC_BIN." >&2
+      exit 127
+    }
   fi
-
-  export PATH="$(dirname "${npx_bin}"):${PATH}"
-  exec "${npx_bin}" -y "${OPENSPEC_NPX_PACKAGE}" "$@"
+  exec npx -y "${OPENSPEC_NPX_PACKAGE}" "$@"
 }
 
-resolve_npx() {
-  if command -v npx >/dev/null 2>&1; then
-    command -v npx
-    return 0
-  fi
-
-  load_nvm
-  if command -v npx >/dev/null 2>&1; then
-    command -v npx
-    return 0
-  fi
-
-  find_nvm_npx
+node26_ready() {
+  command -v npx >/dev/null 2>&1 && [[ "$(node --version 2>/dev/null)" == v26.* ]]
 }
 
-load_nvm() {
-  local nvm_dir="${NVM_DIR:-${HOME}/.nvm}"
-  if [[ ! -s "${nvm_dir}/nvm.sh" ]]; then
-    return 0
+select_installed_node26() {
+  local bin
+  if [[ -s "$1/nvm.sh" ]]; then
+    # shellcheck source=/dev/null
+    . "$1/nvm.sh" --no-use
+    nvm use --silent 26 >/dev/null && node26_ready
+    return
   fi
-
-  # shellcheck source=/dev/null
-  . "${nvm_dir}/nvm.sh" --no-use
-  use_nvm_version
-}
-
-use_nvm_version() {
-  if ! command -v nvm >/dev/null 2>&1; then
-    return 0
-  fi
-
-  nvm use --silent default >/dev/null 2>&1 || nvm use --silent node >/dev/null 2>&1 || true
-}
-
-find_nvm_npx() {
-  local nvm_dir="${NVM_DIR:-${HOME}/.nvm}"
-  local selected_npx=""
-  local candidate
-
-  shopt -s nullglob
-  for candidate in "${nvm_dir}"/versions/node/*/bin/npx; do
-    if [[ -x "${candidate}" ]]; then
-      selected_npx="${candidate}"
+  for bin in "$1"/versions/node/v26.*/bin; do
+    if [[ -x "$bin/node" && -x "$bin/npx" ]] && PATH="$bin:$PATH" node26_ready; then
+      export PATH="$bin:$PATH"
+      return 0
     fi
   done
-  shopt -u nullglob
-
-  if [[ -z "${selected_npx}" ]]; then
-    return 1
-  fi
-
-  printf '%s\n' "${selected_npx}"
+  return 1
 }
 
 main "$@"

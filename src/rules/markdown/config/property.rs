@@ -16,17 +16,15 @@ pub(super) fn validate_property_value(
 ) -> Option<ConfigErrorKind> {
     match property.prop_type {
         RulePropertyType::Boolean => expected_type(value.is_boolean(), "boolean", value),
-        RulePropertyType::Number => expected_type(value.is_number(), "number", value),
+        RulePropertyType::Number => {
+            expected_type(valid_count(value), "non-negative integer", value)
+        }
         RulePropertyType::NumberOrNumberArray => expected_type(
-            value.is_number()
-                || value
-                    .as_array()
-                    .map(|items| items.iter().all(Value::is_number))
-                    .unwrap_or(false),
+            super::LineCounts::parse(property.key, value).is_some(),
             "number or number array",
             value,
         ),
-        RulePropertyType::String => expected_type(value.is_string(), "string", value),
+        RulePropertyType::String => validate_string(property.key, value),
         RulePropertyType::StringArray => expected_type(
             (property.accepts_null() && value.is_null())
                 || value
@@ -88,4 +86,21 @@ fn validate_enum_value(options: &'static [&'static str], value: &Value) -> Optio
         allowed: options.to_vec(),
         actual: actual.to_string(),
     })
+}
+
+fn valid_count(value: &Value) -> bool {
+    value.as_u64().is_some_and(|n| usize::try_from(n).is_ok())
+}
+
+fn validate_string(key: &str, value: &Value) -> Option<ConfigErrorKind> {
+    if key != "ignored_pattern" || !value.is_string() {
+        return expected_type(value.is_string(), "string", value);
+    }
+    let pattern = value.as_str()?;
+    regex::Regex::new(pattern)
+        .err()
+        .map(|_| ConfigErrorKind::InvalidType {
+            expected: "valid regular expression",
+            actual: "invalid regular expression",
+        })
 }

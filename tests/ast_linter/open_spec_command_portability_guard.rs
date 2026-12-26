@@ -33,7 +33,12 @@ impl OpenspecCommandPortabilityGuard {
         }
 
         let content = read_file(&launcher);
-        for required in ["@fission-ai/openspec@2.4.1", "nvm.sh", "KML_OPENSPEC_BIN"] {
+        for required in [
+            "@fission-ai/openspec@2.4.2",
+            "node26_ready",
+            "nvm.sh",
+            "KML_OPENSPEC_BIN",
+        ] {
             if !content.contains(required) {
                 violations.push(format!("scripts/openspec: missing `{required}`"));
             }

@@ -2,7 +2,9 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
+#[path = "support/workspace.rs"]
+mod workspace;
+use workspace::TestDir;
 
 #[test]
 fn check_skips_reserved_directories_by_default() {
@@ -120,7 +122,7 @@ fn read_file(path: &Path) -> String {
 }
 
 struct ReservedWorkspace {
-    root: PathBuf,
+    root: TestDir,
     docs_file: PathBuf,
     reserved_file: PathBuf,
     config: PathBuf,
@@ -128,22 +130,15 @@ struct ReservedWorkspace {
 
 impl ReservedWorkspace {
     fn new(name: &str) -> Self {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("time should be available")
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "katana-markdown-linter-{name}-{}-{nanos}",
-            std::process::id()
-        ));
-        let docs_dir = root.join("docs");
-        let reserved_dir = root.join("node_modules").join("package");
+        let root = TestDir::new(name);
+        let docs_dir = root.path().join("docs");
+        let reserved_dir = root.path().join("node_modules").join("package");
         fs::create_dir_all(&docs_dir).expect("docs directory should be created");
         fs::create_dir_all(&reserved_dir).expect("reserved directory should be created");
 
         let docs_file = docs_dir.join("bad.md");
         let reserved_file = reserved_dir.join("bad.md");
-        let config = root.join(".markdownlint.json");
+        let config = root.path().join(".markdownlint.json");
         fs::write(&docs_file, "#Title\n").expect("docs file should be written");
         fs::write(&reserved_file, "#Title\n").expect("reserved file should be written");
         fs::write(&config, "{ \"default\": false, \"MD018\": true }\n")
@@ -158,7 +153,7 @@ impl ReservedWorkspace {
     }
 
     fn root_text(&self) -> String {
-        self.root.display().to_string()
+        self.root.path().display().to_string()
     }
 
     fn docs_file(&self) -> &Path {
@@ -179,11 +174,5 @@ impl ReservedWorkspace {
 
     fn config_text(&self) -> String {
         self.config.display().to_string()
-    }
-}
-
-impl Drop for ReservedWorkspace {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.root);
     }
 }

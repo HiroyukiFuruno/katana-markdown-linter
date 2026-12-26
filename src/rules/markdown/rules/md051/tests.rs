@@ -1,5 +1,7 @@
 use super::*;
+use crate::RuleConfig;
 use std::collections::HashMap;
+use std::path::Path;
 
 #[test]
 fn fixes_case_mismatched_heading_fragment() {

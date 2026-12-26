@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-REPO_ROOT="${KATANA_HOOK_CHECK_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || true)}"
+REPO_ROOT="${KATANA_HOOK_CHECK_REPO_ROOT:-$(git rev-parse --show-toplevel)}"
 
 if [[ -z "${REPO_ROOT}" ]]; then
   echo "Could not determine repository root. Run inside a git repository." >&2
@@ -20,50 +20,18 @@ COMMIT_SUBJECT_OVERRIDE="${KATANA_HOOK_COMMIT_SUBJECT_OVERRIDE:-}"
 COMMIT_BODY_OVERRIDE="${KATANA_HOOK_COMMIT_BODY_OVERRIDE:-}"
 SIMULATED_CHANGED_FILES="${KATANA_HOOK_CHANGED_FILES:-}"
 
-issue_reference() {
-  local value=""
-  local issue_ref=""
-
-  for value in "$@"; do
-    issue_ref="$(printf "%s\n" "$value" | sed -nE 's/.*[Ii]ssue[-_\/ ]*([0-9][0-9]*).*/\1/p')"
-    if [[ -n "${issue_ref}" ]]; then
-      echo "${issue_ref}"
-      return 0
-    fi
-
-    issue_ref="$(printf "%s\n" "$value" | sed -nE 's/.*#([0-9][0-9]*).*/\1/p')"
-    if [[ -n "${issue_ref}" ]]; then
-      echo "${issue_ref}"
-      return 0
-    fi
-  done
-
-  return 1
-}
+source "$SCRIPT_DIR/dependency-evidence.sh"
 
 ensure_default_branch() {
   local symbol
-  if [[ -n "${DEFAULT_BRANCH}" ]]; then
-    echo "${DEFAULT_BRANCH}"
-    return
+  if [[ -n "$DEFAULT_BRANCH" ]]; then
+    echo "$DEFAULT_BRANCH"
+  elif symbol="$(git symbolic-ref -q refs/remotes/origin/HEAD)"; then
+    echo "${symbol#refs/remotes/origin/}"
+  else
+    echo "Cannot determine origin/HEAD. Set the default branch before checking changes." >&2
+    return 1
   fi
-
-  if symbol="$(git symbolic-ref "refs/remotes/origin/HEAD" 2>/dev/null || true)"; then
-    echo "${symbol##*/}"
-    return
-  fi
-
-  if git show-ref --verify --quiet refs/remotes/origin/master; then
-    echo "master"
-    return
-  fi
-
-  if git show-ref --verify --quiet refs/remotes/origin/main; then
-    echo "main"
-    return
-  fi
-
-  echo "master"
 }
 
 collect_current_branch() {
@@ -105,45 +73,8 @@ collect_changed_files() {
     return
   fi
 
-  git diff --name-only HEAD~1
-}
-
-has_file_changed() {
-  local target="$1"
-  shift
-  local file
-  for file in "$@"; do
-    if [[ "${file}" == "${target}" ]]; then
-      return 0
-    fi
-  done
+  echo "Missing origin/$default_branch for comparison" >&2
   return 1
-}
-
-check_evidence_file() {
-  local evidence_file="$1"
-  local issue_id="$2"
-  if [[ ! -f "${evidence_file}" ]]; then
-    echo "Downstream dependency update requires evidence file: ${evidence_file}" >&2
-    echo "Create an issue-linked evidence ledger before pushing." >&2
-    return 1
-  fi
-
-  if ! grep -Eiq '^( |\t)*upstream[[:space:]-]*release[[:space:]]*:' "${evidence_file}"; then
-    echo "Evidence file ${evidence_file} missing required marker 'upstream release:'" >&2
-    return 1
-  fi
-  if ! grep -Eiq '^( |\t)*api[[:space:]-]*migration[[:space:]-]*note[[:space:]]*:' "${evidence_file}"; then
-    echo "Evidence file ${evidence_file} missing required marker 'api migration note:'" >&2
-    return 1
-  fi
-  if ! grep -Eiq '^( |\t)*verification[[:space:]-]*evidence[[:space:]]*:' "${evidence_file}"; then
-    echo "Evidence file ${evidence_file} missing required marker 'verification evidence:'" >&2
-    return 1
-  fi
-
-  echo "Dependency evidence is present: ${evidence_file}"
-  return 0
 }
 
 main() {
@@ -152,7 +83,10 @@ main() {
 
   default_branch="$(ensure_default_branch)"
   branch="$(collect_current_branch)"
-  issue_id="$(issue_reference "${branch}" "$(collect_commit_message)")" || true
+  local message
+  message="$(collect_commit_message)"
+  issue_id="$(issue_reference "$branch" "$message")" || issue_id=""
+  changed_files="$(collect_changed_files "$default_branch" "$@")"
 
   while IFS= read -r path; do
     [[ -z "${path}" ]] && continue
@@ -165,7 +99,7 @@ main() {
         lock_changed=1
         ;;
     esac
-  done < <(collect_changed_files "${default_branch}" "$@")
+  done <<< "$changed_files"
 
   if [[ "${branch}" == "${default_branch}" || "${branch}" == "HEAD" ]]; then
     echo "Skipping issue-driven gate: default branch ${branch}"

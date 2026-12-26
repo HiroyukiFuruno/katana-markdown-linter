@@ -1,6 +1,6 @@
 [package]
 name = "katana-markdown-linter-zed"
-version = "0.20.4"
+version = "0.20.5"
 edition = "2021"
 publish = false
 
@@ -9,3 +9,4 @@ crate-type = ["cdylib"]
 
 [dependencies]
 zed_extension_api = "0.7.0"
+semver = "1.0.28"

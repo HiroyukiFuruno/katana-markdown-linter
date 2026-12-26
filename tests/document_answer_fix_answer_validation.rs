@@ -2,107 +2,19 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::{SystemTime, UNIX_EPOCH};
-
-#[test]
-fn document_answer_runner_reports_answer_validation_summary() {
-    let case = DocumentAnswerCase::new("answer-validation-clean");
-    case.write_sample("#Title\n", "# Title\n");
-    case.write_config("{ \"default\": false, \"MD018\": true }\n");
-    case.write_manifest("MD018");
-
-    let output = case.run();
-
-    assert!(
-        output.status.success(),
-        "runner failed\nstdout:\n{}\nstderr:\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let report = case.report();
-    assert_eq!(report["summary"]["mismatches"], 0);
-    assert_eq!(report["summary"]["answer_diagnostics"], 0);
-    assert_eq!(report["summary"]["answer_fix_changes"], 0);
-}
-
-#[test]
-fn document_answer_runner_reports_stable_remaining_diagnostics() {
-    let case = DocumentAnswerCase::new("answer-validation-diagnostic");
-    let line = "This answer fixture keeps an overlong line that cannot be repaired by the fixer, so it must be rejected by answer validation.\n";
-    case.write_sample(line, line);
-    case.write_config(r#"{ "default": false, "MD013": true }"#);
-    case.write_manifest("MD013");
-
-    let output = case.run();
-
-    assert!(
-        output.status.success(),
-        "runner should accept stable non-fixable diagnostics\nstdout:\n{}\nstderr:\n{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    let report = case.report();
-    assert_eq!(report["summary"]["mismatches"], 0);
-    assert!(
-        report["summary"]["answer_diagnostics"]
-            .as_u64()
-            .unwrap_or(0)
-            > 0,
-        "answer diagnostics should be reported"
-    );
-    assert_eq!(report["summary"]["answer_fix_changes"], 0);
-    assert_eq!(
-        report["release_blocking_issues"]
-            .as_array()
-            .expect("release blockers should be an array")
-            .len(),
-        0
-    );
-}
-
-#[test]
-fn document_answer_runner_blocks_answers_changed_by_second_fix() {
-    let case = DocumentAnswerCase::new("answer-validation-fix-change");
-    case.write_sample("# Title\n", "#Title\n");
-    case.write_config("{ \"default\": false, \"MD018\": true }\n");
-    case.write_manifest("MD018");
-
-    let output = case.run();
-
-    assert!(
-        !output.status.success(),
-        "runner should reject answer fixtures that change when fixed again"
-    );
-    let report = case.report();
-    assert!(
-        report["summary"]["answer_fix_changes"]
-            .as_u64()
-            .unwrap_or(0)
-            > 0,
-        "answer fix changes should be reported"
-    );
-    assert!(
-        report["release_blocking_issues"]
-            .as_array()
-            .expect("release blockers should be an array")
-            .iter()
-            .any(|issue| issue
-                .as_str()
-                .unwrap_or("")
-                .contains("changes when fixed again")),
-        "second-pass answer fix changes should block release"
-    );
-}
+#[path = "support/workspace.rs"]
+mod workspace;
+use workspace::TestDir;
 
 struct DocumentAnswerCase {
     root: PathBuf,
-    dir: PathBuf,
+    dir: TestDir,
 }
 
 impl DocumentAnswerCase {
     fn new(name: &str) -> Self {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let dir = create_temp_dir(name);
+        let dir = TestDir::new(name);
         Self { root, dir }
     }
 
@@ -166,23 +78,23 @@ impl DocumentAnswerCase {
     }
 
     fn input(&self) -> PathBuf {
-        self.dir.join("sample.md")
+        self.dir.path().join("sample.md")
     }
 
     fn answer(&self) -> PathBuf {
-        self.dir.join("sample_answer.md")
+        self.dir.path().join("sample_answer.md")
     }
 
     fn config(&self) -> PathBuf {
-        self.dir.join(".markdownlint.json")
+        self.dir.path().join(".markdownlint.json")
     }
 
     fn manifest(&self) -> PathBuf {
-        self.dir.join("manifest.json")
+        self.dir.path().join("manifest.json")
     }
 
     fn report_path(&self) -> PathBuf {
-        self.dir.join("report.json")
+        self.dir.path().join("report.json")
     }
 }
 
@@ -199,15 +111,5 @@ fn write_json(path: &Path, value: &Value) {
     .expect("JSON file should be written");
 }
 
-fn create_temp_dir(name: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("time should be available")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!(
-        "katana-markdown-linter-{name}-{}-{nanos}",
-        std::process::id()
-    ));
-    fs::create_dir_all(&path).expect("test dir should be created");
-    path
-}
+#[path = "document_answer_fix_answer_validation/validation.rs"]
+mod validation;

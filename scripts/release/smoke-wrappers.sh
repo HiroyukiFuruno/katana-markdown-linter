@@ -104,6 +104,26 @@ smoke_legacy_stale_cache_is_ignored() {
   assert_stale_cache_ignored "Python wrapper" "$python_stale_output"
 }
 
+check_wrapper_cleanup() {
+  local isolated="$PWD/$SMOKE_DIR/isolated"
+  mkdir -p "$isolated/tmp" "$isolated/empty"
+  (
+    export TMPDIR="$isolated/tmp"
+    export KML_WRAPPER_INSTALL_DIR="$isolated/install"
+    if KML_WRAPPER_ARCHIVE_DIR="$isolated/empty" node wrappers/npm/bin/kml.js --version 2>"$isolated/error"; then
+      echo "Missing archive unexpectedly installed" >&2
+      exit 1
+    fi
+    grep -F "ENOENT" "$isolated/error" >/dev/null
+    assert_version "isolated npm" "$(node wrappers/npm/bin/kml.js --version)"
+    if compgen -G "$TMPDIR/kml-npm-wrapper-*" >/dev/null; then
+      echo "npm installer left a working directory behind" >&2
+      exit 1
+    fi
+  )
+}
+
+check_wrapper_cleanup
 smoke_npm_cli
 smoke_python_cli
 smoke_direct_mcp_wrappers
